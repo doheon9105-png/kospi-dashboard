@@ -596,7 +596,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reFlow);
 new MutationObserver(reFlow).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 if (location.hash === '#flow') showTab('flow');
 if (document.documentElement.classList.contains('embed') && parent !== window) {
-  const sendH = () => parent.postMessage({kospiDashHeight: document.documentElement.scrollHeight}, '*');
+  const sendH = () => parent.postMessage({kospiDashHeight: Math.ceil(document.body.getBoundingClientRect().height) + 8}, '*');
   new ResizeObserver(sendH).observe(document.body); addEventListener('load', sendH); sendH();
 }
 
