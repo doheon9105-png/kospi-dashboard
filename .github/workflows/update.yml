@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "10 7 * * 1-5"   # 평일 16:10 (한국시간)
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["scripts/**", "config/**", "template/**", ".github/workflows/**"]
 
 permissions:
   contents: write
