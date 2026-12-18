@@ -615,7 +615,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   const KIND = c => c === 0 || c === 1 ? 'clear' : c === 2 ? 'partly' : c === 3 ? 'cloudy' : (c === 45 || c === 48) ? 'fog' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : 'partly';
   const LABEL = {clear:'맑음', partly:'구름 조금', cloudy:'흐림', fog:'안개', rain:'비', snow:'눈', storm:'뇌우'};
   let W = 0, H = 0, SC = 1, kind = null, day = true, parts = [], clouds = [], flash = 0, t0 = performance.now(), raf = 0, last = 0, onScreen = true, dark = false;
-  const FPS = 30, still = reduce || /[?&]wx=off/.test(location.search);
+  const FPS = 30, still = reduce || /[?&]wx=off/.test(location.search) || (location.ancestorOrigins && location.ancestorOrigins.length > 1);
   const mq = matchMedia('(prefers-color-scheme: dark)'); const readDark = () => { dark = isDark(); }; readDark();
   mq.addEventListener && mq.addEventListener('change', readDark); new MutationObserver(readDark).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
   function size(){
