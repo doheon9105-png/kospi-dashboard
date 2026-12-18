@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff3ef,#2a1f1b);--ink:light-dark(#1a1817,#f6ece8);--mut:light-dark(#6b5f5a,#b9aaa4);--line:light-dark(#efc4b8,#45352f);--teal:light-dark(#0d7680,#4fc3cc);--cla:light-dark(#990f3d,#ff7aa2);--up:light-dark(#c8102e,#ff5a6e);--dn:light-dark(#1d5fb4,#5d9bff);--flat:light-dark(#f2cfc5,#3a2d29)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#14161a);--card:light-dark(rgba(255,255,255,.85),rgba(31,34,40,.85));--ink:light-dark(#17191c,#eef0f3);--mut:light-dark(#5f6670,#a4abb5);--line:light-dark(#dde1e6,#343841);--teal:light-dark(#0d7680,#4fc3cc);--cla:light-dark(#990f3d,#ff7aa2);--up:light-dark(#c8102e,#ff5a6e);--dn:light-dark(#1d5fb4,#5d9bff);--flat:light-dark(#e4e7eb,#2c3038)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
@@ -646,7 +646,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
     const dt = Math.min(.05, (now - t0)/1000); t0 = now; const tt = now/1000;
     ctx.clearRect(0, 0, W, H);
     const TINT = {clear: day ? '255,170,80' : '30,40,90', partly: '150,170,200', cloudy: '110,110,125', fog: '200,200,210', rain: '60,90,140', snow: '170,200,235', storm: '50,50,80'}[kind];
-    if (TINT){ const g = ctx.createLinearGradient(0, 0, 0, Math.min(H, 1400)); const a = dark ? .16 : (kind === 'clear' && day ? .10 : .16);
+    if (TINT){ const g = ctx.createLinearGradient(0, 0, 0, Math.min(H, 1400)); const a = dark ? .22 : (kind === 'clear' && day ? .18 : .26);
       g.addColorStop(0, `rgba(${TINT},${a})`); g.addColorStop(1, `rgba(${TINT},0)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.min(H, 1400)); }
     if (kind === 'clear' && day){
       const g = ctx.createRadialGradient(W*.86, 70, 10, W*.86, 70, Math.max(W,H)*.55);
