@@ -23,6 +23,9 @@ KST = dt.timezone(dt.timedelta(hours=9))
 NOW = dt.datetime.now(KST)
 TODAY = NOW.strftime("%Y%m%d")
 WARN = []
+START = time.time()
+DEADLINE = 9 * 60  # 초. 이 시간이 지나면 받기를 멈추고 받은 데이터로 페이지를 만든다
+FAILS = {"streak": 0}
 
 
 def warn(msg):
@@ -51,19 +54,33 @@ class KIS:
         self.key, self.secret = key, secret
         self.s = requests.Session()
         r = self.s.post(f"{BASE}/oauth2/tokenP", json={
-            "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=20)
-        r.raise_for_status()
+            "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=(5, 15))
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         self.token = r.json()["access_token"]
         self.last = 0.0
 
-    def get(self, path, tr_id, params, tries=4):
+    def get(self, path, tr_id, params, tries=3):
+        if time.time() - START > DEADLINE:
+            raise TimeoutError("시간 초과로 건너뜀")
+        if FAILS["streak"] >= 15:
+            raise RuntimeError("연속 실패가 많아 건너뜀")
+        try:
+            j = self._get(path, tr_id, params, tries)
+            FAILS["streak"] = 0
+            return j
+        except Exception:
+            FAILS["streak"] += 1
+            raise
+
+    def _get(self, path, tr_id, params, tries):
         for i in range(tries):
             wait = 0.12 - (time.time() - self.last)
             if wait > 0:
                 time.sleep(wait)
             self.last = time.time()
             try:
-                r = self.s.get(BASE + path, params=params, timeout=20, headers={
+                r = self.s.get(BASE + path, params=params, timeout=(5, 10), headers={
                     "content-type": "application/json; charset=utf-8",
                     "authorization": f"Bearer {self.token}",
                     "appkey": self.key, "appsecret": self.secret,
@@ -152,11 +169,17 @@ class KIS:
         return out[:14]
 
 
+STEPS = {}
+
+
 def step(name, fn):
+    t0 = time.time()
     try:
         fn()
-        print("ok:", name)
+        STEPS[name] = "ok"
+        print(f"ok: {name} ({time.time() - t0:.1f}s)", flush=True)
     except Exception as e:
+        STEPS[name] = f"실패: {e}"[:300]
         warn(f"{name}: {e}")
 
 
@@ -384,12 +407,18 @@ def main():
             kis = KIS(key, secret)
         except Exception as e:
             warn(f"토큰 발급 실패: {e}")
+            STEPS["토큰"] = f"실패: {e}"[:300]
             kis = None
         if kis:
+            STEPS["토큰"] = "ok"
+            print("ok: 토큰", flush=True)
             update(kis)
     else:
         print("KIS 키가 없어 저장된 데이터로 페이지만 만듭니다.")
     build()
+    (STATE / "last_run.json").write_text(json.dumps({
+        "time": NOW.strftime("%Y-%m-%d %H:%M"), "seconds": round(time.time() - START),
+        "has_key": bool(key and secret), "steps": STEPS, "warnings": WARN[:80]}, ensure_ascii=False, indent=1), encoding="utf8")
     if WARN:
         print(f"{len(WARN)}건 경고", file=sys.stderr)
     # 키가 있는데 지수부터 실패하면 실패로 표시해 알림을 받게 한다
