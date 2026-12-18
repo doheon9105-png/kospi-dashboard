@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코스피 시장 대시보드</title>
+<meta name="claude:search" content="한국 코스피 시장을 한 화면에 모은 대시보드입니다. 지수 추이 차트, 상승·하락 종목 수, 37개 테마별 등락 히트맵, 업종 지수, 3개월 테마 자금 흐름, 코스피 전 종목 업종별 시가총액 지도, 등락률·거래대금 상위 종목과 시장 뉴스를 보여 줍니다. 증권사 HTS의 시황판이나 네이버 증권 메인 화면과 비슷한 시장 요약판입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff3ef,#2a1f1b);--ink:light-dark(#1a1817,#f6ece8);--mut:light-dark(#6b5f5a,#b9aaa4);--line:light-dark(#efc4b8,#45352f);--teal:light-dark(#0d7680,#4fc3cc);--cla:light-dark(#990f3d,#ff7aa2);--up:light-dark(#c8102e,#ff5a6e);--dn:light-dark(#1d5fb4,#5d9bff);--flat:light-dark(#f2cfc5,#3a2d29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--teal)}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 18px;border-bottom:2px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut)}
+h1{font-weight:800;font-size:clamp(28px,4.2vw,46px);line-height:1.12;margin:10px 0 10px;letter-spacing:-.01em;max-width:24ch}
+.lede{font-size:17px;max-width:68ch;margin:0}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:22px 0 0;border-top:1px solid var(--line)}
+.kpi{padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.kpi b{display:block;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi i{font-style:normal;font-weight:600;font-size:15px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+h2{font-size:24px;line-height:1.2;margin:0 0 4px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.5;cursor:wait}
+#chart{width:100%;height:340px;display:block}
+.breadth{display:flex;height:34px;border-radius:4px;overflow:hidden;margin:8px 0 6px;font-size:13px;font-weight:600;color:#fff}
+.breadth div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.mini{margin-top:22px}
+.mini h3{font-size:16px;margin:0 0 6px}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:14px}
+.bar .t{position:relative;height:16px}
+.bar .t i{position:absolute;top:0;bottom:0;border-radius:2px}
+.bar .t:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.heat{display:grid;gap:14px}
+.grp{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:start}
+@media(max-width:600px){.grp{grid-template-columns:minmax(0,1fr)}}
+.grp h3{font-size:15px;margin:6px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.tile{border-radius:6px;padding:8px 10px;min-height:78px;cursor:pointer;border:0;text-align:left;font:inherit;color:inherit;display:block;width:100%}
+.tile b{display:block;font-size:15px;line-height:1.25}
+.tile strong{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile small{display:block;font-size:12.5px;line-height:1.35;opacity:.9;margin-top:2px}
+.tile.open small{white-space:normal}
+#tree{position:relative;width:100%;height:640px}
+#tree .sec{position:absolute;border:2px solid var(--bg);overflow:hidden;padding:0;background:transparent}
+#tree .sec>i{position:absolute;left:0;right:0;top:0;height:20px;font-style:normal;font-size:12.5px;font-weight:800;padding:2px 6px;background:var(--ink);color:var(--bg);white-space:nowrap;overflow:hidden;z-index:1}
+#tree .rest{background:repeating-linear-gradient(45deg,var(--flat),var(--flat) 6px,var(--card) 6px,var(--card) 12px);color:var(--ink)!important}
+.seclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 18px;margin-top:14px;font-size:14px}
+.seclist div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0;font-variant-numeric:tabular-nums}
+.seclist span{color:var(--mut)}
+#tree div{position:absolute;overflow:hidden;padding:5px 7px;font-size:13px;line-height:1.25;border:1px solid var(--bg);color:#fff}
+#tree div b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tree div.tiny{padding:0}
+#tree div.light{color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 4px}
+td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right}
+.news{list-style:none;margin:0;padding:0;columns:2 340px;column-gap:28px}
+.news li{break-inside:avoid;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.news time{color:var(--mut);font-size:13px;margin-right:8px;font-variant-numeric:tabular-nums}
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.sites a{display:block;padding:12px 14px;background:var(--card);border-radius:6px;text-decoration:none;color:var(--ink);min-height:44px}
+.sites a b{display:block;color:var(--teal)}
+.sites a span{font-size:13.5px;color:var(--mut)}
+#status{font-size:14px}
+footer{padding:24px 0 40px;font-size:13.5px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13.5px}#tree{height:820px}}
+@media(prefers-reduced-motion:no-preference){.tile{transition:transform .12s}.tile:hover{transform:translateY(-2px)}}
+.tabbar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;padding-top:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.tabbar button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.fkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:22px 0 0;border-top:1px solid var(--line)}
+#scatter,#detailChart{width:100%;display:block}
+#scatter{height:460px}#detailChart{height:300px}
+.reads{display:grid;gap:14px}
+.reads div{border-left:4px solid var(--teal);padding:2px 0 2px 12px}
+.reads div.neg{border-color:var(--dn)}.reads div.hot{border-color:var(--up)}
+.reads b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px}
+.reads p{margin:0;font-size:14.5px;color:var(--mut)}
+.tscroll{overflow-x:auto}
+#ftable{min-width:760px}
+#ftable th button{min-height:36px;padding:0 6px;border:0;border-radius:4px;font-size:13px;color:var(--mut);font-weight:600}
+#ftable th button[aria-pressed=true]{background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#ftable td button{min-height:36px;border:0;padding:0 4px;border-radius:4px;text-align:left;font-weight:600;color:var(--teal);font-size:15px}
+#ftable tr.sel td{background:var(--card)}
+#ftable td small{display:block;color:var(--mut);font-size:12px}
+.rb{position:relative;height:14px;width:120px;display:inline-block;vertical-align:middle}
+.rb i{position:absolute;top:0;bottom:0;border-radius:2px}
+.rb:before{content:"";position:absolute;left:calc(var(--k)*1%);top:-3px;bottom:-3px;border-left:1px dashed var(--ink)}
+.spark{display:block}
+.note{background:var(--card);border-radius:6px;padding:14px 18px;font-size:14.5px}
+.note li{margin:4px 0}
+html.embed .tabbar,html.embed .xfull,html.embed footer{display:none}
+html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px)}
+.embedlink{display:none}html.embed .embedlink{display:block;padding:18px 0 28px;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<script>if (/[?&]embed/.test(location.search)) document.documentElement.classList.add("embed");</script>
+<nav class="w tabbar" role="tablist" aria-label="대시보드 보기"><button id="tabToday" role="tab" aria-selected="true">오늘 시장</button><button id="tabFlow" role="tab" aria-selected="false">3개월 자금 흐름</button></nav>
+<div id="pToday">
+<header class="w">
+  <div class="top"><span id="asof"></span><span><button id="refresh" hidden>지금 시세로 다시 받기</button> <span id="status" aria-live="polite"></span></span></div>
+  <h1 id="headline">코스피 4,985, 6월 고점에서 47% 내려와 5,000선을 두고 공방</h1>
+  <p class="lede" id="lede"></p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<main class="w">
+<section>
+  <div class="grid2">
+    <div>
+      <h2 id="chartTitle">코스피는 연초보다 높지만 6월 정점 이후 반토막 가까이 밀렸습니다</h2>
+      <p class="sub">종가 기준. 기간을 바꿔 보세요.</p>
+      <div class="tabs" role="group" aria-label="차트 기간">
+        <button id="tW" aria-pressed="true">1년 (주간)</button><button id="tD" aria-pressed="false">최근 100거래일</button>
+      </div>
+      <svg id="chart" role="img" aria-label="코스피 지수 추이"></svg>
+    </div>
+    <div>
+      <h2>오늘 시장의 폭</h2>
+      <p class="sub">코스피 종목 중 오른 종목과 내린 종목</p>
+      <div class="breadth" id="breadth"></div>
+      <div class="legend" id="breadthLegend"></div>
+      <div class="mini">
+        <h3>코스닥도 함께 보기</h3>
+        <div class="breadth" id="breadthQ"></div>
+        <div class="legend" id="breadthQLegend"></div>
+      </div>
+      <div class="mini">
+        <h3>공식 업종 지수 등락률</h3>
+        <div class="bars" id="sectors"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 id="heatTitle">테마별 등락: 석유화학·전력설비·2차전지가 버티고 로봇·인터넷·엔터가 밀렸습니다</h2>
+  <p class="sub">앞서 정리한 테마 문서의 대표 종목 등락률을 단순 평균했습니다. 칸을 누르면 종목별 등락이 펼쳐집니다.</p>
+  <div class="heat" id="heat"></div>
+</section>
+
+<section>
+  <h2 id="mapTitle">코스피 전체 시가총액 지도</h2>
+  <p class="sub" id="mapSub"></p>
+  <div id="tree" role="img" aria-label="코스피 전 종목 업종별 시가총액 지도"></div>
+  <div class="seclist" id="secList"></div>
+</section>
+
+<section class="xfull">
+  <div class="cols">
+    <div><h2>오늘 많이 오른 종목</h2><p class="sub">코스피 등락률 상위</p><table><thead><tr><th>종목</th><th class="n">현재가</th><th class="n">등락률</th></tr></thead><tbody id="gain"></tbody></table></div>
+    <div><h2>오늘 많이 내린 종목</h2><p class="sub">코스피 등락률 하위</p><table><thead><tr><th>종목</th><th class="n">현재가</th><th class="n">등락률</th></tr></thead><tbody id="lose"></tbody></table></div>
+    <div><h2>거래대금 상위</h2><p class="sub">돈이 가장 많이 몰린 종목</p><table><thead><tr><th>종목</th><th class="n">거래대금</th><th class="n">등락률</th></tr></thead><tbody id="tv"></tbody></table></div>
+  </div>
+</section>
+
+<section class="xfull">
+  <h2>시장 뉴스</h2>
+  <p class="sub">KIS 뉴스 제목 피드에서 부고·주주명부 공시를 뺀 최신 제목</p>
+  <ul class="news" id="news"></ul>
+</section>
+
+<section class="xfull">
+  <h2>더 깊게 볼 곳</h2>
+  <p class="sub">테마 문서에서 고른 사이트입니다. 새 창에서 열립니다.</p>
+  <div class="sites" id="sites"></div>
+</section>
+<p class="embedlink"><a href="./" target="_blank" rel="noopener">전체 대시보드와 3개월 자금 흐름 보기 →</a></p>
+</main>
+</div>
+<div id="pFlow" hidden>
+<header class="w">
+  <div class="top"><span id="fTop"></span></div>
+  <h1 id="fHead"></h1>
+  <p class="lede" id="fLede"></p>
+  <div class="fkpis" id="fKpis"></div>
+</header>
+<main class="w">
+<section>
+  <div class="grid2">
+    <div>
+      <h2>어디로 돈이 들어왔나: 수익률과 거래대금을 함께 보면</h2>
+      <p class="sub">가로는 3개월 수익률, 세로는 거래대금 증가율(최근 4주 평균 ÷ 3개월 전 4주 평균), 원 크기는 시가총액입니다. 점선 오른쪽은 코스피보다 덜 빠진 테마, 위쪽은 거래가 늘어난 테마입니다. 두 축 모두 로그 눈금이라 4배·14배 급등도 한 화면에 담겼습니다. 원을 누르면 아래에 상세가 열립니다.</p>
+      <svg id="scatter" role="img" aria-label="테마별 3개월 수익률과 거래대금 증가율 산점도"></svg>
+    </div>
+    <div>
+      <h2>읽어 낸 것</h2>
+      <p class="sub">매일 계산 결과로 네 갈래를 다시 고릅니다.</p>
+      <div class="reads" id="reads"></div>
+    </div>
+  </div>
+</section>
+<section id="detailSec">
+  <h2 id="dTitle"></h2>
+  <p class="sub" id="dSub"></p>
+  <div class="grid2">
+    <div><svg id="detailChart" role="img" aria-label="선택한 테마와 코스피의 3개월 추이"></svg></div>
+    <div><table><thead><tr><th>종목</th><th class="n">3개월</th><th class="n">4주</th><th class="n">거래대금</th><th class="n">시총(조)</th></tr></thead><tbody id="dStocks"></tbody></table></div>
+  </div>
+</section>
+<section>
+  <h2>41개 테마 전체 표</h2>
+  <p class="sub">제목을 누르면 정렬됩니다. 시총 증감은 대표 종목 시가총액 합계의 변화(조원), 거래 비중은 79종목 거래대금 합계에서 그 테마가 차지한 몫의 변화입니다. 막대의 점선은 코스피 3개월 수익률입니다.</p>
+  <div class="tscroll"><table id="ftable"><thead><tr id="fth"></tr></thead><tbody id="ftbody"></tbody></table></div>
+</section>
+<section>
+  <div class="cols">
+    <div><h2>3개월 수익률 상위 종목</h2><p class="sub">대표 79종목 중</p><table><thead><tr><th>종목</th><th>테마</th><th class="n">3개월</th><th class="n">거래대금</th></tr></thead><tbody id="sR3"></tbody></table></div>
+    <div><h2>거래대금이 가장 불어난 종목</h2><p class="sub">최근 4주 평균 ÷ 3개월 전 4주 평균</p><table><thead><tr><th>종목</th><th>테마</th><th class="n">거래대금</th><th class="n">3개월</th></tr></thead><tbody id="sTV"></tbody></table></div>
+  </div>
+</section>
+<section>
+  <h2>계산 방법과 한계</h2>
+  <div class="note"><ul>
+    <li id="fMethod"></li>
+    <li>시가총액 변화는 발행주식 수가 그대로라고 보고 현재 시총에 주가 변화율을 적용해 추정했습니다. 증자·자사주 소각이 있었다면 차이가 날 수 있습니다.</li>
+    <li>테마 수익률은 시총 가중 평균입니다. 대표 종목이 적은 테마(보안·양자 등)는 한두 종목의 움직임이 테마 전체를 좌우합니다.</li>
+    <li>거래대금 증가율은 최근 4주 평균을 3개월 전 4주 평균과 비교합니다. 연휴로 짧아진 주가 끼면 증가율이 다소 크게 나올 수 있습니다.</li>
+    <li>보안의 안랩, 양자의 엑스게이트, 로봇의 레인보우로보틱스처럼 코스닥 종목도 테마 대표로 포함됩니다. 투자 권유가 아닙니다.</li>
+  </ul></div>
+</section>
+</main>
+</div>
+
+<footer class="w">
+  <p id="footData"></p>
+  <p id="liveNote"></p>
+</footer>
+
+<script>
+{
+const DATA = __DATA__;
+const S = __STATIC__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d=0) => Number(n).toLocaleString('ko-KR', {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%';
+const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function heatColor(v){
+  const k = Math.min(Math.abs(v)/4, 1);
+  if (Math.abs(v) < 0.05) return [css('--flat'), false];
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  const base = dark ? [42,31,27] : [255,243,239];
+  const to = v > 0 ? [200,16,46] : [29,95,180];
+  const c = base.map((b,i) => Math.round(b + (to[i]-b) * (0.18 + 0.82*k)));
+  return ['rgb('+c.join(',')+')', k > 0.42];
+}
+
+let st = {idx: S.idx, daily: DATA.daily, weekly: DATA.weekly, themes: DATA.themes, cap: S.cap, map: S.map, gain: S.gain, lose: S.lose, tv: S.tv, news: S.news, sectors: S.sectors, asof: DATA.asof};
+let mode = 'W';
+
+function renderHead(){
+  const k = st.idx.KOSPI, q = st.idx.KOSDAQ, t = st.idx.KOSPI200;
+  const ytd = (k.price / S.prevYearEnd - 1) * 100, fromHigh = (k.price / k.year_high - 1) * 100;
+  $('headline').textContent = `코스피 ${fmt(k.price)}, 6월 고점에서 ${Math.round(-fromHigh)}% 내려와 ${k.price >= 5000 ? '5,000선 위에서' : '5,000선을 두고'} 공방`;
+  const sorted = [...st.themes].sort((a,b) => b.a - a.a);
+  const top = sorted.slice(0,3).map(x => x.n).join('·'), bot = sorted.slice(-3).reverse().map(x => x.n).join('·');
+  $('lede').innerHTML = `오늘 코스피는 <b class="${cls(k.change_rate)}">${pct(k.change_rate)}</b>, 오른 종목 ${fmt(k.advances)}개에 내린 종목 ${fmt(k.declines)}개로 내린 쪽이 두 배가 넘습니다. 테마로는 ${esc(top)}가 강했고 ${esc(bot)}가 가장 약했습니다.`;
+  $('heatTitle').textContent = `테마별 등락: ${top}가 버티고 ${bot}가 밀렸습니다`;
+  const kp = [
+    ['코스피', fmt(k.price,2), k.change_rate],
+    ['코스닥', fmt(q.price,2), q.change_rate],
+    ['코스피200', fmt(t.price,2), t.change_rate],
+    ['연초 대비 (작년 말 ' + fmt(S.prevYearEnd) + ')', pct(ytd), null, cls(ytd)],
+    ['연중 고점 ' + fmt(k.year_high) + ' 대비', pct(fromHigh), null, cls(fromHigh)],
+    ['코스피 거래대금', (k.trading_value/1e6).toFixed(1) + '조원', null]
+  ];
+  $('kpis').innerHTML = kp.map(([l, v, c, kc]) => `<div class="kpi"><span>${esc(l)}</span><b class="${kc||''}">${esc(v)}</b>${c==null?'':`<i class="${cls(c)}">${pct(c)}</i>`}</div>`).join('');
+  breadth('breadth','breadthLegend',k); breadth('breadthQ','breadthQLegend',q);
+}
+function breadth(id, lid, x){
+  const tot = x.advances + x.unchanged + x.declines;
+  const seg = [[x.advances,'var(--up)','상승'],[x.unchanged,'var(--mut)','보합'],[x.declines,'var(--dn)','하락']];
+  $(id).innerHTML = seg.map(([n,c]) => `<div style="width:${n/tot*100}%;background:${c}">${n/tot > .08 ? fmt(n) : ''}</div>`).join('');
+  $(lid).innerHTML = seg.map(([n,,l]) => `<span>${l} ${fmt(n)}</span>`).join('');
+}
+
+function drawChart(){
+  const svg = $('chart'), W = svg.clientWidth || 600, H = svg.clientHeight || 340;
+  const rows = mode === 'W' ? st.weekly : st.daily;
+  const pad = {l:52, r:14, t:22, b:26};
+  const vals = rows.map(r => r[1]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo; lo -= span*.08; hi += span*.08;
+  const X = i => pad.l + i/(rows.length-1)*(W-pad.l-pad.r);
+  const Y = v => pad.t + (hi - v)/(hi - lo)*(H-pad.t-pad.b);
+  const step = Math.pow(10, Math.floor(Math.log10((hi-lo)/4))); const g = Math.ceil((hi-lo)/4/step)*step;
+  let out = '';
+  for (let v = Math.ceil(lo/g)*g; v <= hi; v += g) out += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--line')}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${css('--mut')}">${fmt(v)}</text>`;
+  const months = {};
+  rows.forEach((r,i) => { const m = r[0].slice(0,6); if (!(m in months)) months[m] = i; });
+  const mk = Object.entries(months); const every = Math.ceil(mk.length / Math.max(2, Math.floor(W/90)));
+  mk.forEach(([m,i],j) => { if (j % every === 0 && i > 0) out += `<text x="${X(i)}" y="${H-6}" font-size="12" text-anchor="middle" fill="${css('--mut')}">${m.slice(2,4)}.${+m.slice(4)}월</text>`; });
+  const path = rows.map((r,i) => (i?'L':'M') + X(i).toFixed(1) + ' ' + Y(r[1]).toFixed(1)).join('');
+  out += `<path d="${path} L${X(rows.length-1)} ${H-pad.b} L${X(0)} ${H-pad.b}Z" fill="${css('--teal')}" opacity=".10"/>`;
+  out += `<path d="${path}" fill="none" stroke="${css('--teal')}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  const imax = vals.indexOf(Math.max(...vals)), last = rows.length-1;
+  const lab = (i, txt, anchorBelow) => { const x = X(i), y = Y(rows[i][1]); const ta = x > W*.7 ? 'end' : x < W*.25 ? 'start' : 'middle';
+    return `<circle cx="${x}" cy="${y}" r="4" fill="${css('--cla')}"/><text x="${x + (ta==='end'?-6:ta==='start'?6:0)}" y="${anchorBelow ? y+18 : y-9}" font-size="13" font-weight="600" text-anchor="${ta}" fill="${css('--ink')}">${esc(txt)}</text>`; };
+  out += lab(imax, `종가 고점 ${fmt(rows[imax][1])}`, false);
+  out += lab(last, `지금 ${fmt(rows[last][1])}`, rows[last][1] > (lo+hi)/2);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+}
+
+function renderSectors(){
+  const s = [...st.sectors].sort((a,b) => b[1]-a[1]);
+  const m = Math.max(3, ...s.map(x => Math.abs(x[1])));
+  $('sectors').innerHTML = s.map(([n,v]) => `<div class="bar"><span>${esc(n)}</span><span class="t"><i style="background:${v>=0?'var(--up)':'var(--dn)'};${v>=0?`left:50%;width:${v/m*50}%`:`right:50%;width:${-v/m*50}%`}"></i></span><em class="${cls(v)}">${pct(v)}</em></div>`).join('');
+}
+
+function renderHeat(){
+  const groups = [...new Set(st.themes.map(t => t.g))];
+  $('heat').innerHTML = groups.map(g => {
+    const ts = st.themes.filter(t => t.g === g);
+    return `<div class="grp"><h3>${esc(g)}</h3><div class="tiles">${ts.map((t,i) => { const [bg, light] = heatColor(t.a);
+      return `<button class="tile" style="background:${bg};color:${light?'#fff':'inherit'}" aria-expanded="false" data-k="${esc(t.n)}"><b>${esc(t.n)}</b><strong>${pct(t.a)}</strong><small>${t.s.map(s => esc(s[0])).join(', ')}</small></button>`; }).join('')}</div></div>`;
+  }).join('');
+}
+$('heat').addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  const t = st.themes.find(x => x.n === b.dataset.k); const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', open); b.classList.toggle('open', open);
+  b.querySelector('small').innerHTML = open ? t.s.map(s => `${esc(s[0])} <b>${pct(s[1])}</b>`).join('<br>') : t.s.map(s => esc(s[0])).join(', ');
+});
+
+function squarify(items, x, y, w, h, out){
+  if (!items.length) return;
+  if (items.length === 1) { out.push({...items[0], x, y, w, h}); return; }
+  const total = items.reduce((a,b) => a + b.v, 0);
+  let acc = 0, i = 0;
+  while (i < items.length - 1 && (acc + items[i].v) <= total/2) acc += items[i++].v;
+  if (i === 0) acc = items[i++].v;
+  const A = items.slice(0,i), B = items.slice(i), f = acc/total;
+  if (w >= h) { squarify(A, x, y, w*f, h, out); squarify(B, x+w*f, y, w*(1-f), h, out); }
+  else { squarify(A, x, y, w, h*f, out); squarify(B, x, y+h*f, w, h*(1-f), out); }
+}
+function drawTree(){
+  const el = $('tree'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const M = st.map, groups = M.sectors.map(s => ({...s, v: s.cap}));
+  groups.push({n: `나머지 ${M.rest.count}종목`, v: M.rest.cap, rest: true});
+  const g = []; squarify(groups.sort((a,b) => b.v-a.v), 0, 0, W, H, g);
+  let html = '';
+  g.forEach(s => {
+    if (s.rest) { const big = s.w > 90 && s.h > 44;
+      html += `<div class="rest" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px" title="${esc(s.n)} · 추정 시총 ${fmt(s.v/10000)}조">${big?`<b>${esc(s.n)}</b>추정 ${fmt(s.v/10000)}조${s.h>70?'<br>시세 미포함':''}`:''}</div>`; return; }
+    const head = s.w > 60 && s.h > 46 ? 20 : 0;
+    html += `<div class="sec" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px">${head?`<i title="${esc(s.n)}">${esc(s.n)} ${pct(s.chg)}</i>`:''}</div>`;
+    const out = []; squarify(s.st.map(x => ({n:x[0], c:x[1], v:x[2]})), s.x+2, s.y+2+head, s.w-4, s.h-4-head, out);
+    out.forEach(r => { const [bg, light] = heatColor(r.c); const big = r.w > 62 && r.h > 34;
+      html += `<div class="${light?'':'light'}${r.w<24||r.h<24?' tiny':''}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;background:${bg}" title="${esc(s.n)} · ${esc(r.n)} ${pct(r.c)} · ${fmt(r.v/10000,1)}조">${big?`<b>${esc(r.n)}</b>${pct(r.c)}${r.w>110&&r.h>62?`<br>${fmt(r.v/10000,1)}조`:''}`:''}</div>`; });
+  });
+  el.innerHTML = html;
+  const tot = M.sectors.reduce((a,s) => a + s.cap, 0) + M.rest.cap, live = M.sectors.reduce((a,s) => a + s.st.length, 0);
+  const semi = M.sectors.find(s => s.n === '반도체·IT');
+  $('mapSub').textContent = `코스피 ${M.total}종목 전체(약 ${fmt(tot/10000)}조원)를 업종으로 묶었습니다. 면적은 시가총액, 색은 오늘 등락률입니다. 시세를 받은 ${live}종목이 시총의 ${Math.round((1-M.rest.cap/tot)*100)}%를 차지하고, 나머지 ${M.rest.count}종목은 빗금 칸 하나로 모았습니다. 반도체·IT 한 업종이 전체의 ${Math.round(semi.cap/tot*100)}%입니다. ${M.asof} 기준.`;
+  $('secList').innerHTML = [...M.sectors].sort((a,b) => b.chg-a.chg).map(s => `<div><b>${esc(s.n)}</b><span>${fmt(s.cap/10000)}조</span><em class="${cls(s.chg)}" style="font-style:normal;font-weight:600">${pct(s.chg)}</em></div>`).join('');
+}
+
+function renderTables(){
+  const row = (n, a, c) => `<tr><td>${esc(n)}</td><td class="n">${a}</td><td class="n ${cls(c)}">${pct(c)}</td></tr>`;
+  $('gain').innerHTML = st.gain.slice(0,10).map(x => row(x[0], fmt(x[1]), x[2])).join('');
+  $('lose').innerHTML = st.lose.slice(0,10).map(x => row(x[0], fmt(x[1]), x[2])).join('');
+  $('tv').innerHTML = st.tv.slice(0,10).map(x => row(x[0], fmt(x[1]/1e8) + '억', x[2])).join('');
+  $('news').innerHTML = st.news.slice(0,14).map(x => `<li><time>${esc(x[0].slice(0,2))}:${esc(x[0].slice(2,4))}</time>${esc(x[1])}</li>`).join('');
+  $('sites').innerHTML = S.sites.map(([n,u,d]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span>${esc(d)}</span></a>`).join('');
+}
+
+function renderAll(){ $('asof').textContent = `${st.asof} 기준 · 한국투자증권(KIS) 시세`; $('footData').textContent = `데이터: 한국투자증권 Open API 지수·업종·순위·종목 시세, ${st.asof}(한국시간) 값입니다. 지수 차트는 일·주 종가입니다. 테마 평균은 대표 종목의 단순 평균이라 시가총액 가중 지수와 다를 수 있습니다. 투자 권유가 아닙니다.`; renderHead(); drawChart(); renderSectors(); renderHeat(); drawTree(); renderTables(); }
+renderAll();
+$('tW').addEventListener('click', () => { mode = 'W'; $('tW').setAttribute('aria-pressed','true'); $('tD').setAttribute('aria-pressed','false'); drawChart(); });
+$('tD').addEventListener('click', () => { mode = 'D'; $('tD').setAttribute('aria-pressed','true'); $('tW').setAttribute('aria-pressed','false'); drawChart(); });
+const ro = new ResizeObserver(() => { drawChart(); drawTree(); }); ro.observe($('chart')); ro.observe($('tree'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* 실시간 다시 받기: 보는 사람의 PlayMCP 커넥터로 KIS 시세를 새로 가져옵니다 */
+const SV = 'PlayMCP';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let mcp = null;
+const unwrap = res => { let p = res && res.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch(e) {} } if (!p || !p.data) throw {code:'tool_error', message:'응답 형식이 예상과 다릅니다'}; return p.data; };
+async function call(tool, input){
+  try { return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+  catch (e) {
+    if (e && e.retryable) { await sleep((e.retryAfterMs || 1500) + Math.random()*500); return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+    if (e && /Too Many/i.test(e.message || '')) { await sleep(2500); return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+    throw e;
+  }
+}
+const msgFor = e => ({needs_reauth:'PlayMCP 연결이 만료됐어요. claude.ai 설정 → 커넥터에서 다시 연결해 주세요.', server_not_connected:'PlayMCP 커넥터가 연결돼 있지 않아요. claude.ai 설정 → 커넥터에서 추가해 주세요.', approval_required:'커넥터 사용 허락이 필요해요. 버튼을 다시 눌러 허용해 주세요.', not_in_manifest:'이 페이지에서 PlayMCP 사용이 꺼져 있어요.', blocked_by_policy:'이 도구는 지금 쓸 수 없어요.', selection_required:'같은 이름의 커넥터가 여러 개예요. 하나를 골라 주세요.'}[e && e.code] || ('일부를 받지 못했어요' + (e && e.message ? ': ' + e.message : '')));
+
+async function refresh(){
+  const btn = $('refresh'); btn.disabled = true; let failed = 0, lastErr = null;
+  const step = async (label, fn) => { $('status').textContent = label + ' 받는 중…'; try { await fn(); } catch (e) { failed++; lastErr = e; } await sleep(250); };
+  await step('지수', async () => { for (const ix of ['KOSPI','KOSDAQ','KOSPI200']) { st.idx[ix] = await call('koreaStock-market_get_index', {index: ix, mode: 'quote'}); await sleep(200); } });
+  await step('일봉', async () => { const d = await call('koreaStock-market_get_index', {index:'KOSPI', mode:'history', limit:100}); st.daily = d.rows.map(r => [r.date, r.close]).reverse(); });
+  await step('주봉', async () => { const d = await call('koreaStock-market_get_index', {index:'KOSPI', mode:'history', period:'W', limit:60}); st.weekly = d.rows.map(r => [r.date, r.close]).reverse(); st.weekly[st.weekly.length-1][1] = st.idx.KOSPI.price; });
+  await step('시가총액 순위', async () => { const d = await call('koreaStock-market_get_movers', {ranking_type:'market_cap', market:'KOSPI', limit:30}); st.cap = d.items.map(x => [x.name, x.price, x.change_rate, x.market_cap]); const by = Object.fromEntries(d.items.map(x => [x.name, x])); st.map.sectors.forEach(s => { s.st.forEach(r => { const x = by[r[0]]; if (x) { r[1] = x.change_rate; r[2] = x.market_cap; } }); s.cap = s.st.reduce((a,r) => a + r[2], 0); s.chg = s.st.reduce((a,r) => a + r[1]*r[2], 0) / s.cap; }); st.map.asof = '상위 30종목은 방금 다시 받은 값, 나머지는 ' + S.map.asof; });
+  await step('등락률 순위', async () => {
+    const a = await call('koreaStock-market_get_movers', {ranking_type:'change_rate', market:'KOSPI', limit:30}); await sleep(200);
+    const b = await call('koreaStock-market_get_movers', {ranking_type:'change_rate', market:'KOSPI', direction:'bottom', limit:30});
+    st.gain = a.items.filter(x => x.change_rate > 0).sort((p,q) => q.change_rate - p.change_rate).map(x => [x.name, x.price, x.change_rate]);
+    st.lose = b.items.filter(x => x.change_rate < 0).sort((p,q) => p.change_rate - q.change_rate).map(x => [x.name, x.price, x.change_rate]);
+  });
+  await step('거래대금 순위', async () => { const d = await call('koreaStock-market_get_movers', {ranking_type:'trading_value', market:'KOSPI', limit:15}); st.tv = d.items.map(x => [x.name, x.trading_value, x.change_rate]); });
+  await step('업종 지수', async () => { const out = []; for (const [code] of S.sectorCodes) { try { const d = await call('koreaStock-market_get_sector', {sector_code: code, limit: 1}); out.push([d.sector_name, d.snapshot.change_rate]); } catch (e) { failed++; lastErr = e; } await sleep(350); } if (out.length) st.sectors = out; });
+  await step('뉴스', async () => { const d = await call('koreaStock-market_get_news', {limit: 40}); st.news = d.items.filter(x => !/부고|주주명부|기준일 설정/.test(x.title)).map(x => [x.time, x.title]); });
+  const names = [...new Set(st.themes.flatMap(t => t.s.map(s => s[0])))];
+  const px = {}; st.cap.forEach(c => px[c[0]] = c[2]);
+  let n = 0;
+  for (const nm of names) {
+    n++; if (nm in px) continue;
+    $('status').textContent = `테마 종목 ${n}/${names.length} 받는 중…`;
+    try { const d = await call('koreaStock-stock_get_quote', {stock_code: S.codes[nm] || nm, include_extended: false}); px[nm] = d.change_rate; } catch (e) { failed++; lastErr = e; }
+    await sleep(350);
+  }
+  st.themes.forEach(t => { t.s.forEach(s => { if (s[0] in px) s[1] = px[s[0]]; }); t.a = +(t.s.reduce((a,s) => a + s[1], 0) / t.s.length).toFixed(2); });
+  const now = new Date(); const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  $('asof').textContent = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 ${hh}:${mm}에 다시 받음 · 한국투자증권(KIS) 시세`;
+  renderAll();
+  $('status').textContent = failed ? msgFor(lastErr) + ` (${failed}건 실패, 나머지는 새 값)` : '모두 새로 받았어요.';
+  btn.disabled = false;
+}
+
+(async () => {
+  try { mcp = await claude.use('mcp'); } catch (e) { mcp = null; }
+  if (!mcp) { $('liveNote').textContent = '평일 장 마감 뒤(16시 10분 무렵) 자동으로 새 데이터를 받아 이 페이지를 다시 만듭니다.'; return; }
+  $('refresh').hidden = false; $('refresh').addEventListener('click', refresh);
+  $('liveNote').textContent = '"지금 시세로 다시 받기"는 보는 분의 PlayMCP 커넥터로 KIS 시세를 새로 받아 화면 전체를 다시 그립니다. 테마 종목까지 받는 데 1분 남짓 걸립니다.';
+})();
+/* 3개월 자금 흐름 탭 */
+const F = __FLOW__;
+const P = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v*100).toFixed(1) + '%';
+const PX = v => { const a = Math.abs(v*100); return (v > 0 ? '+' : v < 0 ? '−' : '') + (a >= 100 ? fmt(a) : a.toFixed(1)) + '%'; };
+const JO = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), Math.abs(v) < 10 ? 1 : 0);
+const TH = Object.fromEntries(F.themes.map(t => [t.n, t]));
+const stockTheme = {}; F.themes.forEach(t => t.s.forEach(s => { (stockTheme[s] ||= []).push(t.n); }));
+let fSel = [...F.themes].sort((a,b) => b.r3 - a.r3)[0].n, fSort = ['r3', -1], flowDrawn = false;
+
+function renderFlowHead(){
+  const up = F.themes.filter(t => t.r3 > 0).sort((a,b) => b.r3 - a.r3), beat = F.themes.filter(t => t.r3 > F.k3);
+  $('fHead').textContent = `코스피 3개월 ${P(F.k3)}, 시총이 늘어난 테마는 ${F.themes.length}개 중 ${up.length}개` + (up.length ? `, ${up.slice(0,3).map(t=>t.n).join('·')}가 앞장` : '');
+  const big = [...F.themes].sort((a,b) => b.dcap - a.dcap)[0], worstCap = [...F.themes].sort((a,b) => a.dcap - b.dcap)[0];
+  const reb = [...F.themes].sort((a,b) => b.r4 - a.r4).slice(0,3);
+  $('fLede').innerHTML = `코스피는 ${F.weeks[0]} 주 ${fmt(F.kospi0)}에서 ${fmt(F.kospiNow)}로 <b class="${cls(F.k3)}">${P(F.k3)}</b>. 시총이 가장 많이 늘어난 테마는 ${esc(big.n)}(<b class="${cls(big.dcap)}">${JO(big.dcap)}조원</b>), 가장 많이 줄어든 테마는 ${esc(worstCap.n)}(<b class="${cls(worstCap.dcap)}">${JO(worstCap.dcap)}조원</b>)입니다. 최근 4주는 코스피가 <b class="${cls(F.k4)}">${P(F.k4)}</b>였고 ${reb.map(x => esc(x.n)).join('·')}가 가장 강했습니다.`;
+  $('fTop').textContent = `${F.weeks[0]} 주 ~ ${F.asof} · 테마 대표 ${Object.keys(F.stocks).length}종목 주간 종가·거래대금 · 한국투자증권(KIS)`;
+  $('fMethod').textContent = `테마 문서의 ${F.themes.length}개 테마마다 대표 종목 2~3개(총 ${Object.keys(F.stocks).length}종목)를 골라 ${F.weeks[0]} 주부터 이번 주까지 ${F.weeks.length}주의 주간 종가와 거래대금을 받았습니다. 이번 주 값은 ${F.asof} 기준입니다.`;
+  const kp = [
+    ['코스피 3개월', P(F.k3), cls(F.k3)],
+    ['코스피 최근 4주', P(F.k4), cls(F.k4)],
+    ['시총이 늘어난 테마', `${up.length} / ${F.themes.length}`, ''],
+    ['코스피보다 강한 테마', `${beat.length} / ${F.themes.length}`, ''],
+    ...(up.length ? [['3개월 최고: ' + up[0].n, PX(up[0].r3), 'up']] : [['3개월 최고: ' + [...F.themes].sort((a,b)=>b.r3-a.r3)[0].n, PX([...F.themes].sort((a,b)=>b.r3-a.r3)[0].r3), cls([...F.themes].sort((a,b)=>b.r3-a.r3)[0].r3)]]),
+    ['시총 증가액 1위: ' + big.n, JO(big.dcap) + '조', cls(big.dcap)]
+  ];
+  $('fKpis').innerHTML = kp.map(([l,v,c]) => `<div class="kpi"><span>${esc(l)}</span><b class="${c}">${esc(v)}</b></div>`).join('');
+  const by = k => [...F.themes].sort((a,b) => b[k] - a[k]);
+  const hot = F.themes.filter(x => x.r3 > F.k3 && x.tv > 0).sort((a,b) => (b.r3 - a.r3)).slice(0,4);
+  const def = by('r3').filter(x => !hot.includes(x)).slice(0,4);
+  const r4 = by('r4').slice(0,4), cold = by('r3').reverse().slice(0,4);
+  const lst = (a, k, f) => a.map(x => `${esc(x.n)}(${f(x[k])})`).join(', ');
+  const topStock = th => { const s = th.s.map(n => [n, F.stocks[n]]).filter(x => x[1]).sort((a,b) => b[1].r3 - a[1].r3)[0]; return s ? `${esc(s[0])} ${PX(s[1].r3)}` : ''; };
+  const R = [
+    ['hot', '수익률과 거래대금이 함께 늘어난 테마', hot.length ? `${lst(hot,'r3',PX)}. 코스피보다 강하면서 거래대금도 늘어 돈이 들어온 신호가 겹친 곳입니다. 대표 종목: ${hot.map(topStock).filter(Boolean).join(', ')}.` : '이번 기간에는 코스피보다 강하면서 거래대금까지 늘어난 테마가 없습니다.'],
+    ['', '3개월 수익률 상위(그 밖)', `${lst(def,'r3',PX)}.`],
+    ['', `최근 4주 강세 (코스피 ${P(F.k4)})`, `${lst(r4,'r4',P)}. 3개월로는 ${r4.map(x => `${esc(x.n)} ${P(x.r3)}`).join(', ')}입니다.`],
+    ['neg', '3개월 수익률 하위', `${lst(cold,'r3',P)}. 시총 감소: ${cold.map(x => `${esc(x.n)} ${JO(x.dcap)}조`).join(', ')}.`]
+  ];
+  $('reads').innerHTML = R.map(([c,h,p]) => `<div class="${c}"><b>${esc(h)}</b><p>${p}</p></div>`).join('');
+}
+
+function drawScatter(){
+  const svg = $('scatter'), W = svg.clientWidth || 700, H = svg.clientHeight || 460;
+  const pad = {l:58, r:18, t:18, b:44};
+  const lx = v => Math.log(1+v), xs = F.themes.map(t => lx(t.r3)), ys = F.themes.map(t => lx(t.tv));
+  const x0 = Math.min(...xs, lx(F.k3)) - .06, x1 = Math.max(...xs) + .12, y0 = Math.min(...ys) - .12, y1 = Math.max(...ys) + .15;
+  const X = v => pad.l + (lx(v)-x0)/(x1-x0)*(W-pad.l-pad.r), Y = v => pad.t + (y1-lx(v))/(y1-y0)*(H-pad.t-pad.b);
+  const mut = css('--mut'), line = css('--line'), ink = css('--ink');
+  let o = '';
+  (W < 600 ? [-.25,0,.5,1,3] : [-.5,-.25,0,.5,1,2,3]).filter(v => lx(v) >= x0 && lx(v) <= x1).forEach(v => o += `<line x1="${X(v)}" x2="${X(v)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${line}"/><text x="${X(v)}" y="${H-pad.b+16}" text-anchor="middle" font-size="12" fill="${mut}">${v>0?'+':''}${Math.round(v*100)}%</text>`);
+  [-.5,0,1,3,7,13].filter(v => lx(v) >= y0 && lx(v) <= y1).forEach(v => o += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${mut}">${v>0?'+':''}${fmt(v*100)}%</text>`);
+  o += `<line x1="${X(0)}" x2="${X(0)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${mut}" stroke-width="1.5"/><line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width="1.5"/>`;
+  o += `<line x1="${X(F.k3)}" x2="${X(F.k3)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${ink}" stroke-dasharray="4 4"/><text x="${X(F.k3)+5}" y="${pad.t+12}" font-size="12" font-weight="600" fill="${ink}">코스피 ${P(F.k3)}</text>`;
+  o += `<text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="12" fill="${mut}">3개월 수익률 →</text><text x="${pad.l}" y="${pad.t-4}" font-size="12" fill="${mut}">↑ 거래대금 증가율</text>`;
+  const rad = c => Math.max(5, Math.min(30, Math.sqrt(c)*1.1));
+  const order = [...F.themes].sort((a,b) => b.cap - a.cap);
+  const labelSet = new Set([...F.themes].filter(t => t.r3 > 0 || t.r3 < -.37 || t.n === fSel || t.cap > 150 || t.tv > .9).map(t => t.n));
+  order.forEach(t => {
+    const x = X(t.r3), y = Y(t.tv), r = rad(t.cap), col = t.r3 > 0 ? css('--up') : t.r3 > F.k3 ? css('--teal') : css('--dn'), sel = t.n === fSel;
+    o += `<g class="dot" data-n="${esc(t.n)}" tabindex="0" role="button" aria-label="${esc(t.n)} 3개월 ${P(t.r3)}, 거래대금 ${PX(t.tv)}" style="cursor:pointer"><title>${esc(t.n)} · 3개월 ${P(t.r3)} · 거래대금 ${PX(t.tv)} · 시총 ${JO(t.dcap)}조</title><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" fill-opacity="${sel?.9:.45}" stroke="${sel?ink:col}" stroke-width="${sel?2.5:1}"/></g>`;
+  });
+  const placed = [], pri = [...F.themes].filter(t => labelSet.has(t.n)).sort((a,b) => (b.n===fSel) - (a.n===fSel) || Math.abs(Math.log(1+b.r3)) + b.cap/2000 - Math.abs(Math.log(1+a.r3)) - a.cap/2000);
+  pri.forEach(t => { const x = X(t.r3), y = Y(t.tv), r = rad(t.cap), w = t.n.length*12 + 4;
+    const tryPos = [[x+r+4, 'start'], [x-r-4, 'end']];
+    for (const [px, ta] of tryPos) { const bx0 = ta==='start' ? px : px - w, box = [bx0, y-10, bx0+w, y+6];
+      if (box[0] < pad.l || box[2] > W-2) continue;
+      if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
+      placed.push(box);
+      o += `<text x="${px}" y="${y+4}" text-anchor="${ta}" font-size="12.5" font-weight="${t.n===fSel?800:600}" fill="${ink}" pointer-events="none" paint-order="stroke" stroke="${css('--bg')}" stroke-width="3">${esc(t.n)}</text>`; break; } });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = o;
+}
+
+function spark(idx, w=90, h=24){
+  const lo = Math.min(...idx, ...F.kospi), hi = Math.max(...idx, ...F.kospi);
+  const pts = a => a.map((v,i) => `${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-lo)/(hi-lo||1)*(h-4)).toFixed(1)}`).join(' ');
+  const c = idx[idx.length-1] >= 100 ? css('--up') : css('--dn');
+  return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts(F.kospi)}" fill="none" stroke="${css('--mut')}" stroke-width="1" stroke-dasharray="2 2"/><polyline points="${pts(idx)}" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;
+}
+
+const COLS = [['n','테마'],['r3','3개월'],['ex','코스피 대비'],['r4','최근 4주'],['tv','거래대금 증가'],['sh','거래 비중'],['dcap','시총 증감(조)'],['sp','14주 추이']];
+function renderFlowTable(){
+  $('fth').innerHTML = COLS.map(([k,l]) => k === 'sp' ? `<th>${l}</th>` : `<th class="${k==='n'?'':'n'}"><button data-k="${k}" aria-pressed="${fSort[0]===k}">${l}${fSort[0]===k ? (fSort[1]<0?' ▼':' ▲') : ''}</button></th>`).join('');
+  const val = (t,k) => k === 'ex' ? t.r3 - F.k3 : k === 'sh' ? t.shL - t.shE : t[k];
+  const rows = [...F.themes].sort((a,b) => fSort[0] === 'n' ? fSort[1]*a.n.localeCompare(b.n,'ko') : fSort[1]*(val(a,fSort[0]) - val(b,fSort[0])));
+  const lo = Math.log(.5), hi = Math.log(4), bx = v => (Math.log(1+Math.max(-.5,Math.min(3,v))) - lo)/(hi-lo)*100;
+  $('ftbody').innerHTML = rows.map(t => {
+    const z = bx(0), b = bx(t.r3), col = t.r3 > 0 ? 'var(--up)' : t.r3 > F.k3 ? 'var(--teal)' : 'var(--dn)';
+    return `<tr class="${t.n===fSel?'sel':''}"><td><button data-n="${esc(t.n)}">${esc(t.n)}</button><small>${esc(t.g)} · ${esc(t.s.join(', '))}</small></td>
+    <td class="n"><span class="rb" style="--k:${bx(F.k3)}"><i style="left:${Math.min(z,b)}%;width:${Math.abs(b-z)}%;background:${col}"></i></span> <b class="${cls(t.r3)}">${PX(t.r3)}</b></td>
+    <td class="n ${cls(t.r3-F.k3)}">${(t.r3-F.k3)>0?'+':'−'}${Math.abs((t.r3-F.k3)*100).toFixed(1)}%p</td>
+    <td class="n ${cls(t.r4)}">${P(t.r4)}</td><td class="n ${cls(t.tv)}">${PX(t.tv)}</td>
+    <td class="n">${(t.shE*100).toFixed(1)}→${(t.shL*100).toFixed(1)}%</td><td class="n ${cls(t.dcap)}">${JO(t.dcap)}</td><td>${spark(t.idx)}</td></tr>`; }).join('');
+}
+
+function drawDetail(){
+  const t = TH[fSel]; if (!t) return;
+  $('dTitle').textContent = `${t.n}: 3개월 ${PX(t.r3)}, 코스피보다 ${Math.abs((t.r3-F.k3)*100).toFixed(1)}%포인트 ${t.r3 >= F.k3 ? '강했습니다' : '약했습니다'}`;
+  $('dSub').textContent = `${F.weeks[0]} 주를 100으로 놓은 주간 추이. 굵은 선은 테마(시총 가중), 점선은 코스피, 가는 선은 대표 종목입니다. 시총 ${JO(t.dcap)}조원, 거래대금 ${PX(t.tv)}. 산점도의 원이나 표의 테마 이름을 누르면 바뀝니다.`;
+  const svg = $('detailChart'), W = svg.clientWidth || 600, H = svg.clientHeight || 300, pad = {l:44, r:110, t:14, b:26};
+  const series = t.s.map(n => [n, F.stocks[n].idx]);
+  const all = [...t.idx, ...F.kospi, ...series.flatMap(s => s[1])];
+  let lo = Math.min(...all), hi = Math.max(...all); const sp = hi-lo; lo -= sp*.06; hi += sp*.06;
+  const n = F.weeks.length, X = i => pad.l + i/(n-1)*(W-pad.l-pad.r), Y = v => pad.t + (hi-v)/(hi-lo)*(H-pad.t-pad.b);
+  const line = css('--line'), mut = css('--mut'), ink = css('--ink');
+  const step = [10,20,25,50,100,200].find(s => (hi-lo)/s <= 6) || 500;
+  let o = '';
+  for (let v = Math.ceil(lo/step)*step; v <= hi; v += step) o += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===100?mut:line}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${mut}">${v}</text>`;
+  F.weeks.forEach((w,i) => { if (i % Math.ceil(n/ Math.max(3, Math.floor(W/80))) === 0 || i === n-1) o += `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="${mut}">${w}</text>`; });
+  const path = a => a.map((v,i) => (i?'L':'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const labels = [];
+  series.forEach(([nm, a]) => { o += `<path d="${path(a)}" fill="none" stroke="${mut}" stroke-width="1.2" opacity=".8"/>`; labels.push([a[n-1], nm, mut, 400]); });
+  o += `<path d="${path(F.kospi)}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-dasharray="5 4"/>`; labels.push([F.kospi[n-1], '코스피', ink, 600]);
+  const tc = t.r3 > 0 ? css('--up') : t.r3 > F.k3 ? css('--teal') : css('--dn');
+  o += `<path d="${path(t.idx)}" fill="none" stroke="${tc}" stroke-width="3" stroke-linejoin="round"/>`; labels.push([t.idx[n-1], t.n, tc, 800]);
+  labels.sort((a,b) => b[0]-a[0]); let lastY = -1e9;
+  labels.forEach(([v, nm, c, wgt]) => { let y = Math.max(Y(v)+4, lastY + 15); lastY = y; o += `<text x="${W-pad.r+6}" y="${y}" font-size="12.5" font-weight="${wgt}" fill="${c}">${esc(nm)} ${Math.round(v)}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = o;
+  $('dStocks').innerHTML = t.s.map(nm => { const s = F.stocks[nm]; return `<tr><td>${esc(nm)}</td><td class="n ${cls(s.r3)}">${PX(s.r3)}</td><td class="n ${cls(s.r4)}">${P(s.r4)}</td><td class="n ${cls(s.tv)}">${PX(s.tv)}</td><td class="n">${fmt(s.cap, s.cap < 10 ? 1 : 0)}</td></tr>`; }).join('');
+}
+
+function renderStocksLists(){
+  const arr = Object.entries(F.stocks).map(([n,s]) => ({n, ...s, th: (stockTheme[n]||[]).join(', ')}));
+  const row = (s, a, b) => `<tr><td>${esc(s.n)}</td><td style="font-size:13px;color:var(--mut)">${esc(s.th)}</td><td class="n ${cls(s[a])}"><b>${PX(s[a])}</b></td><td class="n ${cls(s[b])}">${PX(s[b])}</td></tr>`;
+  $('sR3').innerHTML = [...arr].sort((x,y) => y.r3 - x.r3).slice(0,12).map(s => row(s,'r3','tv')).join('');
+  $('sTV').innerHTML = [...arr].sort((x,y) => y.tv - x.tv).slice(0,12).map(s => row(s,'tv','r3')).join('');
+}
+
+function selectTheme(n, scroll){ fSel = n; drawScatter(); renderFlowTable(); drawDetail(); if (scroll) $('detailSec').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'}); }
+function renderFlow(){ renderFlowHead(); drawScatter(); renderFlowTable(); drawDetail(); renderStocksLists(); flowDrawn = true; }
+$('scatter').addEventListener('click', e => { const g = e.target.closest('.dot'); if (g) selectTheme(g.dataset.n, true); });
+$('scatter').addEventListener('keydown', e => { const g = e.target.closest('.dot'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectTheme(g.dataset.n, true); } });
+$('fth').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; fSort = [k, fSort[0] === k ? -fSort[1] : (k === 'n' ? 1 : -1)]; renderFlowTable(); });
+$('ftbody').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) selectTheme(b.dataset.n, true); });
+
+function showTab(name){
+  const flow = name === 'flow';
+  $('pToday').hidden = flow; $('pFlow').hidden = !flow;
+  $('tabToday').setAttribute('aria-selected', String(!flow)); $('tabFlow').setAttribute('aria-selected', String(flow));
+  if (flow) renderFlow(); else { drawChart(); drawTree(); }
+}
+$('tabToday').addEventListener('click', () => { history.replaceState(null, '', '#today'); showTab('today'); });
+$('tabFlow').addEventListener('click', () => { history.replaceState(null, '', '#flow'); showTab('flow'); });
+window.addEventListener('hashchange', () => showTab(location.hash === '#flow' ? 'flow' : 'today'));
+new ResizeObserver(() => { if (!$('pFlow').hidden) { drawScatter(); drawDetail(); } }).observe($('pFlow'));
+const reFlow = () => { if (!$('pFlow').hidden) renderFlow(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reFlow);
+new MutationObserver(reFlow).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+if (location.hash === '#flow') showTab('flow');
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코스피 시장 대시보드</title>
+<meta name="claude:search" content="한국 코스피 시장을 한 화면에 모은 대시보드입니다. 지수 추이 차트, 상승·하락 종목 수, 37개 테마별 등락 히트맵, 업종 지수, 3개월 테마 자금 흐름, 코스피 전 종목 업종별 시가총액 지도, 등락률·거래대금 상위 종목과 시장 뉴스를 보여 줍니다. 증권사 HTS의 시황판이나 네이버 증권 메인 화면과 비슷한 시장 요약판입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff3ef,#2a1f1b);--ink:light-dark(#1a1817,#f6ece8);--mut:light-dark(#6b5f5a,#b9aaa4);--line:light-dark(#efc4b8,#45352f);--teal:light-dark(#0d7680,#4fc3cc);--cla:light-dark(#990f3d,#ff7aa2);--up:light-dark(#c8102e,#ff5a6e);--dn:light-dark(#1d5fb4,#5d9bff);--flat:light-dark(#f2cfc5,#3a2d29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--teal)}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 18px;border-bottom:2px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut)}
+h1{font-weight:800;font-size:clamp(28px,4.2vw,46px);line-height:1.12;margin:10px 0 10px;letter-spacing:-.01em;max-width:24ch}
+.lede{font-size:17px;max-width:68ch;margin:0}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:22px 0 0;border-top:1px solid var(--line)}
+.kpi{padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.kpi b{display:block;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi i{font-style:normal;font-weight:600;font-size:15px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+h2{font-size:24px;line-height:1.2;margin:0 0 4px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.5;cursor:wait}
+#chart{width:100%;height:340px;display:block}
+.breadth{display:flex;height:34px;border-radius:4px;overflow:hidden;margin:8px 0 6px;font-size:13px;font-weight:600;color:#fff}
+.breadth div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.mini{margin-top:22px}
+.mini h3{font-size:16px;margin:0 0 6px}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:14px}
+.bar .t{position:relative;height:16px}
+.bar .t i{position:absolute;top:0;bottom:0;border-radius:2px}
+.bar .t:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.heat{display:grid;gap:14px}
+.grp{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:start}
+@media(max-width:600px){.grp{grid-template-columns:minmax(0,1fr)}}
+.grp h3{font-size:15px;margin:6px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.tile{border-radius:6px;padding:8px 10px;min-height:78px;cursor:pointer;border:0;text-align:left;font:inherit;color:inherit;display:block;width:100%}
+.tile b{display:block;font-size:15px;line-height:1.25}
+.tile strong{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile small{display:block;font-size:12.5px;line-height:1.35;opacity:.9;margin-top:2px}
+.tile.open small{white-space:normal}
+#tree{position:relative;width:100%;height:640px}
+#tree .sec{position:absolute;border:2px solid var(--bg);overflow:hidden;padding:0;background:transparent}
+#tree .sec>i{position:absolute;left:0;right:0;top:0;height:20px;font-style:normal;font-size:12.5px;font-weight:800;padding:2px 6px;background:var(--ink);color:var(--bg);white-space:nowrap;overflow:hidden;z-index:1}
+#tree .rest{background:repeating-linear-gradient(45deg,var(--flat),var(--flat) 6px,var(--card) 6px,var(--card) 12px);color:var(--ink)!important}
+.seclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 18px;margin-top:14px;font-size:14px}
+.seclist div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0;font-variant-numeric:tabular-nums}
+.seclist span{color:var(--mut)}
+#tree div{position:absolute;overflow:hidden;padding:5px 7px;font-size:13px;line-height:1.25;border:1px solid var(--bg);color:#fff}
+#tree div b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tree div.tiny{padding:0}
+#tree div.light{color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 4px}
+td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right}
+.news{list-style:none;margin:0;padding:0;columns:2 340px;column-gap:28px}
+.news li{break-inside:avoid;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.news time{color:var(--mut);font-size:13px;margin-right:8px;font-variant-numeric:tabular-nums}
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.sites a{display:block;padding:12px 14px;background:var(--card);border-radius:6px;text-decoration:none;color:var(--ink);min-height:44px}
+.sites a b{display:block;color:var(--teal)}
+.sites a span{font-size:13.5px;color:var(--mut)}
+#status{font-size:14px}
+footer{padding:24px 0 40px;font-size:13.5px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13.5px}#tree{height:820px}}
+@media(prefers-reduced-motion:no-preference){.tile{transition:transform .12s}.tile:hover{transform:translateY(-2px)}}
+.tabbar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;padding-top:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.tabbar button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.fkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:22px 0 0;border-top:1px solid var(--line)}
+#scatter,#detailChart{width:100%;display:block}
+#scatter{height:460px}#detailChart{height:300px}
+.reads{display:grid;gap:14px}
+.reads div{border-left:4px solid var(--teal);padding:2px 0 2px 12px}
+.reads div.neg{border-color:var(--dn)}.reads div.hot{border-color:var(--up)}
+.reads b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px}
+.reads p{margin:0;font-size:14.5px;color:var(--mut)}
+.tscroll{overflow-x:auto}
+#ftable{min-width:760px}
+#ftable th button{min-height:36px;padding:0 6px;border:0;border-radius:4px;font-size:13px;color:var(--mut);font-weight:600}
+#ftable th button[aria-pressed=true]{background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#ftable td button{min-height:36px;border:0;padding:0 4px;border-radius:4px;text-align:left;font-weight:600;color:var(--teal);font-size:15px}
+#ftable tr.sel td{background:var(--card)}
+#ftable td small{display:block;color:var(--mut);font-size:12px}
+.rb{position:relative;height:14px;width:120px;display:inline-block;vertical-align:middle}
+.rb i{position:absolute;top:0;bottom:0;border-radius:2px}
+.rb:before{content:"";position:absolute;left:calc(var(--k)*1%);top:-3px;bottom:-3px;border-left:1px dashed var(--ink)}
+.spark{display:block}
+.note{background:var(--card);border-radius:6px;padding:14px 18px;font-size:14.5px}
+.note li{margin:4px 0}
+html.embed .tabbar,html.embed .xfull,html.embed footer{display:none}
+html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px)}
+.embedlink{display:none}html.embed .embedlink{display:block;padding:18px 0 28px;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<script>if (/[?&]embed/.test(location.search)) document.documentElement.classList.add("embed");</script>
+<nav class="w tabbar" role="tablist" aria-label="대시보드 보기"><button id="tabToday" role="tab" aria-selected="true">오늘 시장</button><button id="tabFlow" role="tab" aria-selected="false">3개월 자금 흐름</button></nav>
+<div id="pToday">
+<header class="w">
+  <div class="top"><span id="asof"></span><span><button id="refresh" hidden>지금 시세로 다시 받기</button> <span id="status" aria-live="polite"></span></span></div>
+  <h1 id="headline">코스피 4,985, 6월 고점에서 47% 내려와 5,000선을 두고 공방</h1>
+  <p class="lede" id="lede"></p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<main class="w">
+<section>
+  <div class="grid2">
+    <div>
+      <h2 id="chartTitle">코스피는 연초보다 높지만 6월 정점 이후 반토막 가까이 밀렸습니다</h2>
+      <p class="sub">종가 기준. 기간을 바꿔 보세요.</p>
+      <div class="tabs" role="group" aria-label="차트 기간">
+        <button id="tW" aria-pressed="true">1년 (주간)</button><button id="tD" aria-pressed="false">최근 100거래일</button>
+      </div>
+      <svg id="chart" role="img" aria-label="코스피 지수 추이"></svg>
+    </div>
+    <div>
+      <h2>오늘 시장의 폭</h2>
+      <p class="sub">코스피 종목 중 오른 종목과 내린 종목</p>
+      <div class="breadth" id="breadth"></div>
+      <div class="legend" id="breadthLegend"></div>
+      <div class="mini">
+        <h3>코스닥도 함께 보기</h3>
+        <div class="breadth" id="breadthQ"></div>
+        <div class="legend" id="breadthQLegend"></div>
+      </div>
+      <div class="mini">
+        <h3>공식 업종 지수 등락률</h3>
+        <div class="bars" id="sectors"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 id="heatTitle">테마별 등락: 석유화학·전력설비·2차전지가 버티고 로봇·인터넷·엔터가 밀렸습니다</h2>
+  <p class="sub">앞서 정리한 테마 문서의 대표 종목 등락률을 단순 평균했습니다. 칸을 누르면 종목별 등락이 펼쳐집니다.</p>
+  <div class="heat" id="heat"></div>
+</section>
+
+<section>
+  <h2 id="mapTitle">코스피 전체 시가총액 지도</h2>
+  <p class="sub" id="mapSub"></p>
+  <div id="tree" role="img" aria-label="코스피 전 종목 업종별 시가총액 지도"></div>
+  <div class="seclist" id="secList"></div>
+</section>
+
+<section class="xfull">
+  <div class="cols">
+    <div><h2>오늘 많이 오른 종목</h2><p class="sub">코스피 등락률 상위</p><table><thead><tr><th>종목</th><th class="n">현재가</th><th class="n">등락률</th></tr></thead><tbody id="gain"></tbody></table></div>
+    <div><h2>오늘 많이 내린 종목</h2><p class="sub">코스피 등락률 하위</p><table><thead><tr><th>종목</th><th class="n">현재가</th><th class="n">등락률</th></tr></thead><tbody id="lose"></tbody></table></div>
+    <div><h2>거래대금 상위</h2><p class="sub">돈이 가장 많이 몰린 종목</p><table><thead><tr><th>종목</th><th class="n">거래대금</th><th class="n">등락률</th></tr></thead><tbody id="tv"></tbody></table></div>
+  </div>
+</section>
+
+<section class="xfull">
+  <h2>시장 뉴스</h2>
+  <p class="sub">KIS 뉴스 제목 피드에서 부고·주주명부 공시를 뺀 최신 제목</p>
+  <ul class="news" id="news"></ul>
+</section>
+
+<section class="xfull">
+  <h2>더 깊게 볼 곳</h2>
+  <p class="sub">테마 문서에서 고른 사이트입니다. 새 창에서 열립니다.</p>
+  <div class="sites" id="sites"></div>
+</section>
+<p class="embedlink"><a href="./" target="_blank" rel="noopener">전체 대시보드와 3개월 자금 흐름 보기 →</a></p>
+</main>
+</div>
+<div id="pFlow" hidden>
+<header class="w">
+  <div class="top"><span id="fTop"></span></div>
+  <h1 id="fHead"></h1>
+  <p class="lede" id="fLede"></p>
+  <div class="fkpis" id="fKpis"></div>
+</header>
+<main class="w">
+<section>
+  <div class="grid2">
+    <div>
+      <h2>어디로 돈이 들어왔나: 수익률과 거래대금을 함께 보면</h2>
+      <p class="sub">가로는 3개월 수익률, 세로는 거래대금 증가율(최근 4주 평균 ÷ 3개월 전 4주 평균), 원 크기는 시가총액입니다. 점선 오른쪽은 코스피보다 덜 빠진 테마, 위쪽은 거래가 늘어난 테마입니다. 두 축 모두 로그 눈금이라 4배·14배 급등도 한 화면에 담겼습니다. 원을 누르면 아래에 상세가 열립니다.</p>
+      <svg id="scatter" role="img" aria-label="테마별 3개월 수익률과 거래대금 증가율 산점도"></svg>
+    </div>
+    <div>
+      <h2>읽어 낸 것</h2>
+      <p class="sub">매일 계산 결과로 네 갈래를 다시 고릅니다.</p>
+      <div class="reads" id="reads"></div>
+    </div>
+  </div>
+</section>
+<section id="detailSec">
+  <h2 id="dTitle"></h2>
+  <p class="sub" id="dSub"></p>
+  <div class="grid2">
+    <div><svg id="detailChart" role="img" aria-label="선택한 테마와 코스피의 3개월 추이"></svg></div>
+    <div><table><thead><tr><th>종목</th><th class="n">3개월</th><th class="n">4주</th><th class="n">거래대금</th><th class="n">시총(조)</th></tr></thead><tbody id="dStocks"></tbody></table></div>
+  </div>
+</section>
+<section>
+  <h2>41개 테마 전체 표</h2>
+  <p class="sub">제목을 누르면 정렬됩니다. 시총 증감은 대표 종목 시가총액 합계의 변화(조원), 거래 비중은 79종목 거래대금 합계에서 그 테마가 차지한 몫의 변화입니다. 막대의 점선은 코스피 3개월 수익률입니다.</p>
+  <div class="tscroll"><table id="ftable"><thead><tr id="fth"></tr></thead><tbody id="ftbody"></tbody></table></div>
+</section>
+<section>
+  <div class="cols">
+    <div><h2>3개월 수익률 상위 종목</h2><p class="sub">대표 79종목 중</p><table><thead><tr><th>종목</th><th>테마</th><th class="n">3개월</th><th class="n">거래대금</th></tr></thead><tbody id="sR3"></tbody></table></div>
+    <div><h2>거래대금이 가장 불어난 종목</h2><p class="sub">최근 4주 평균 ÷ 3개월 전 4주 평균</p><table><thead><tr><th>종목</th><th>테마</th><th class="n">거래대금</th><th class="n">3개월</th></tr></thead><tbody id="sTV"></tbody></table></div>
+  </div>
+</section>
+<section>
+  <h2>계산 방법과 한계</h2>
+  <div class="note"><ul>
+    <li id="fMethod"></li>
+    <li>시가총액 변화는 발행주식 수가 그대로라고 보고 현재 시총에 주가 변화율을 적용해 추정했습니다. 증자·자사주 소각이 있었다면 차이가 날 수 있습니다.</li>
+    <li>테마 수익률은 시총 가중 평균입니다. 대표 종목이 적은 테마(보안·양자 등)는 한두 종목의 움직임이 테마 전체를 좌우합니다.</li>
+    <li>거래대금 증가율은 최근 4주 평균을 3개월 전 4주 평균과 비교합니다. 연휴로 짧아진 주가 끼면 증가율이 다소 크게 나올 수 있습니다.</li>
+    <li>보안의 안랩, 양자의 엑스게이트, 로봇의 레인보우로보틱스처럼 코스닥 종목도 테마 대표로 포함됩니다. 투자 권유가 아닙니다.</li>
+  </ul></div>
+</section>
+</main>
+</div>
+
+<footer class="w">
+  <p id="footData"></p>
+  <p id="liveNote"></p>
+</footer>
+
+<script>
+{
+const DATA = {"asof": "2026-12-16 11:27", "daily": [["20260723", 7096.89], ["20260724", 6690.62], ["20260727", 6755.75], ["20260728", 6023.66], ["20260729", 5663.24], ["20260730", 5593.56], ["20260731", 6595.45], ["20260803", 6257.45], ["20260804", 6358.95], ["20260805", 6598.26], ["20260806", 6296.38], ["20260807", 6258.77], ["20260810", 6299.66], ["20260811", 6345.53], ["20260812", 6579.04], ["20260813", 6813.34], ["20260814", 6977.94], ["20260818", 6869.83], ["20260819", 6471.17], ["20260820", 6852.58], ["20260821", 6912.95], ["20260824", 6696.96], ["20260825", 6742.74], ["20260826", 6808.21], ["20260827", 6912.37], ["20260828", 6788.88], ["20260831", 6820.02], ["20260901", 6835.8], ["20260902", 6562.72], ["20260903", 6579.48], ["20260904", 6687.21], ["20260907", 6995.39], ["20260908", 6954.52], ["20260909", 7051.64], ["20260910", 7033.92], ["20260911", 6909.91], ["20260914", 6684.37], ["20260915", 6627.26], ["20260916", 6717.97], ["20260917", 6715.41], ["20260918", 6894.23], ["20260921", 7007.72], ["20260922", 7017.91], ["20260923", 7080.92], ["20260928", 6889.74], ["20260929", 6870.81], ["20260930", 6838.04], ["20261001", 6971.35], ["20261002", 7003.74], ["20261006", 6941.39], ["20261007", 6803.9], ["20261008", 6625.93], ["20261012", 6384.24], ["20261013", 6035.35], ["20261014", 6008.81], ["20261015", 5554.22], ["20261016", 5668.05], ["20261019", 5768.01], ["20261020", 5552.74], ["20261021", 5735.66], ["20261022", 5533.77], ["20261023", 5550.3], ["20261026", 5469.47], ["20261027", 5638.34], ["20261028", 6012.44], ["20261029", 5937.66], ["20261030", 5730.74], ["20261102", 5859.08], ["20261103", 5648.79], ["20261104", 5683.8], ["20261105", 5383.8], ["20261106", 5059.69], ["20261109", 5018.85], ["20261110", 5239.13], ["20261111", 5375.36], ["20261112", 5342.73], ["20261113", 5290.53], ["20261116", 5100.5], ["20261117", 4968.48], ["20261118", 5067.44], ["20261119", 5137.89], ["20261120", 4869.96], ["20261123", 4708.54], ["20261124", 5006.03], ["20261125", 4697.51], ["20261126", 4711.21], ["20261127", 4915.68], ["20261130", 5221.17], ["20261201", 5284.58], ["20261202", 5348.86], ["20261203", 5518.27], ["20261204", 5241.55], ["20261207", 5223.94], ["20261208", 5328.41], ["20261209", 5260.88], ["20261210", 5351.09], ["20261211", 5064.32], ["20261214", 5131.24], ["20261215", 5010.04], ["20261216", 4985.14]], "weekly": [["20251027", 4107.5], ["20251103", 3953.76], ["20251110", 4011.57], ["20251117", 3853.26], ["20251124", 3926.59], ["20251201", 4100.05], ["20251208", 4167.16], ["20251215", 4020.55], ["20251222", 4129.68], ["20251229", 4309.63], ["20260105", 4586.32], ["20260112", 4840.74], ["20260119", 4990.07], ["20260126", 5224.36], ["20260202", 5089.14], ["20260209", 5507.01], ["20260219", 5808.53], ["20260223", 6244.13], ["20260303", 5584.87], ["20260309", 5487.24], ["20260316", 5781.2], ["20260323", 5438.87], ["20260330", 5377.3], ["20260406", 5858.87], ["20260413", 6191.92], ["20260420", 6475.63], ["20260427", 6598.87], ["20260504", 7498.0], ["20260511", 7493.18], ["20260518", 7847.71], ["20260526", 8476.15], ["20260601", 8160.59], ["20260608", 8123.62], ["20260615", 9052.42], ["20260622", 8411.21], ["20260629", 8088.34], ["20260706", 7475.94], ["20260713", 6820.6], ["20260720", 6690.62], ["20260727", 6595.45], ["20260803", 6258.77], ["20260810", 6977.94], ["20260818", 6912.95], ["20260824", 6788.88], ["20260831", 6687.21], ["20260907", 6909.91], ["20260914", 6894.23], ["20260921", 7080.92], ["20260928", 7003.74], ["20261006", 6625.93], ["20261012", 5668.05], ["20261019", 5550.3], ["20261026", 5730.74], ["20261102", 5059.69], ["20261109", 5290.53], ["20261116", 4869.96], ["20261123", 4915.68], ["20261130", 5241.55], ["20261207", 5064.32], ["20261214", 4985.14]], "themes": [{"g": "반도체·IT 하드웨어", "n": "메모리·HBM", "a": 0.26, "s": [["삼성전자", -0.82, 170300.0], ["SK하이닉스", -0.17, 1153000.0], ["SK스퀘어", 1.77, 690000.0]]}, {"g": "반도체·IT 하드웨어", "n": "반도체 장비", "a": 1.25, "s": [["한미반도체", 3.81, 169100.0], ["주성엔지니어링", -0.34, 145300.0], ["원익IPS", 0.29, 69000.0]]}, {"g": "반도체·IT 하드웨어", "n": "반도체 소재·부품", "a": -0.59, "s": [["리노공업", -0.76, 52000.0], ["ISC", -0.36, 111600.0], ["솔브레인", -0.64, 234500.0]]}, {"g": "반도체·IT 하드웨어", "n": "기판·MLCC", "a": 0.12, "s": [["삼성전기", 2.97, 936000.0], ["이수페타시스", -1.18, 75200.0], ["대덕전자", -0.37, 81000.0], ["LG이노텍", -0.95, 312500.0]]}, {"g": "반도체·IT 하드웨어", "n": "광통신", "a": -2.92, "s": [["대한광통신", -3.89, 15060.0], ["우리로", -2.57, 6450.0], ["빛과전자", -2.31, 3380.0]]}, {"g": "반도체·IT 하드웨어", "n": "온디바이스 AI", "a": -1.41, "s": [["LG전자", -1.19, 149600.0], ["삼성전자", -0.82, 170300.0], ["비에이치", -2.22, 15870.0]]}, {"g": "에너지·전력", "n": "전력설비", "a": 1.83, "s": [["HD현대일렉트릭", 2.56, 520000.0], ["LS ELECTRIC", 0.27, 146000.0], ["효성중공업", 2.65, 2133000.0]]}, {"g": "에너지·전력", "n": "전선·케이블", "a": -0.01, "s": [["LS", 0.45, 221000.0], ["대한전선", -1.23, 20100.0], ["가온전선", 0.76, 231250.0]]}, {"g": "에너지·전력", "n": "원전·SMR", "a": 0.56, "s": [["두산에너빌리티", -0.94, 47350.0], ["한전기술", 3.02, 78400.0], ["한전KPS", -0.41, 36000.0]]}, {"g": "에너지·전력", "n": "태양광·풍력", "a": -0.36, "s": [["한화솔루션", -1.55, 22250.0], ["OCI홀딩스", 0.11, 188600.0], ["씨에스윈드", 0.36, 41550.0]]}, {"g": "에너지·전력", "n": "수소", "a": -1.78, "s": [["두산퓨얼셀", -2.13, 27600.0], ["범한퓨얼셀", -0.99, 16980.0], ["현대차", -2.23, 263000.0]]}, {"g": "조선·방산·우주", "n": "조선", "a": -1.08, "s": [["HD현대중공업", -1.13, 263000.0], ["한화오션", 0.39, 51200.0], ["삼성중공업", -2.51, 15150.0]]}, {"g": "조선·방산·우주", "n": "조선기자재", "a": -1.56, "s": [["한화엔진", -0.84, 29600.0], ["HD현대마린솔루션", -3.35, 202000.0], ["동성화인텍", -0.48, 12380.0]]}, {"g": "조선·방산·우주", "n": "방산", "a": -3.25, "s": [["한화에어로스페이스", -2.67, 657000.0], ["LIG넥스원", -4.74, 392000.0], ["현대로템", -2.46, 67300.0], ["한국항공우주", -3.11, 96500.0]]}, {"g": "조선·방산·우주", "n": "우주항공·위성", "a": -2.39, "s": [["쎄트렉아이", 0.0, 98500.0], ["인텔리안테크", -4.07, 61300.0], ["한국항공우주", -3.11, 96500.0]]}, {"g": "모빌리티·2차전지", "n": "2차전지 셀", "a": 0.61, "s": [["LG에너지솔루션", 3.16, 359500.0], ["삼성SDI", 1.47, 484000.0], ["SK이노베이션", -2.81, 89900.0]]}, {"g": "모빌리티·2차전지", "n": "2차전지 소재", "a": 1.7, "s": [["에코프로비엠", 0.42, 96300.0], ["에코프로", -0.28, 71300.0], ["포스코퓨처엠", 1.76, 185100.0], ["LG화학", 4.89, 268000.0]]}, {"g": "모빌리티·2차전지", "n": "자동차·부품", "a": -0.74, "s": [["현대차", -2.23, 263000.0], ["기아", -3.13, 95800.0], ["현대모비스", 0.26, 390000.0], ["HL만도", 2.13, 40800.0]]}, {"g": "모빌리티·2차전지", "n": "자율주행", "a": 0.14, "s": [["에스오에스랩", 2.93, 10540.0], ["현대오토에버", -2.66, 421000.0]]}, {"g": "로봇·AI·인터넷", "n": "로봇", "a": -7.06, "s": [["레인보우로보틱스", -8.7, 556000.0], ["두산로보틱스", -6.09, 54000.0], ["로보티즈", -6.4, 270500.0]]}, {"g": "로봇·AI·인터넷", "n": "AI 소프트웨어", "a": -3.25, "s": [["삼성에스디에스", -2.62, 279000.0], ["솔트룩스", -4.98, 17540.0], ["셀바스AI", -2.16, 8620.0]]}, {"g": "로봇·AI·인터넷", "n": "인터넷 플랫폼", "a": -5.36, "s": [["NAVER", -5.13, 147900.0], ["카카오", -5.59, 29550.0]]}, {"g": "로봇·AI·인터넷", "n": "게임", "a": -3.77, "s": [["크래프톤", -2.19, 201000.0], ["넷마블", -3.44, 30850.0], ["엔씨소프트", -5.68, 179400.0]]}, {"g": "로봇·AI·인터넷", "n": "양자", "a": -2.91, "s": [["우리로", -2.57, 6450.0], ["케이씨에스", -5.49, 12570.0], ["엑스게이트", -0.67, 29600.0]]}, {"g": "로봇·AI·인터넷", "n": "보안", "a": -1.14, "s": [["안랩", 0.36, 276000.0], ["이글루", -2.64, 11420.0]]}, {"g": "헬스케어", "n": "바이오시밀러·CDMO", "a": -1.75, "s": [["삼성바이오로직스", -2.81, 1385000.0], ["셀트리온", -0.7, 213500.0]]}, {"g": "헬스케어", "n": "신약·기술수출", "a": -4.25, "s": [["알테오젠", -2.29, 175200.0], ["에이비엘바이오", -4.14, 49750.0], ["리가켐바이오", -7.73, 66800.0], ["유한양행", -2.85, 75100.0]]}, {"g": "헬스케어", "n": "미용의료", "a": -2.07, "s": [["클래시스", -3.08, 25200.0], ["파마리서치", -2.4, 243500.0], ["휴젤", -0.72, 207500.0]]}, {"g": "소비재·K-컬처", "n": "K-뷰티", "a": -1.38, "s": [["에이피알", -1.4, 298250.0], ["아모레퍼시픽", -2.05, 138700.0], ["코스맥스", -0.7, 352500.0]]}, {"g": "소비재·K-컬처", "n": "K-푸드", "a": -1.0, "s": [["삼양식품", -1.5, 1185000.0], ["오리온", -0.34, 116000.0], ["농심", -1.16, 342000.0]]}, {"g": "소비재·K-컬처", "n": "엔터·K팝", "a": -4.74, "s": [["하이브", -6.29, 177200.0], ["JYP Ent.", -2.31, 46500.0], ["에스엠", -5.63, 88900.0]]}, {"g": "소비재·K-컬처", "n": "여행·면세", "a": -0.12, "s": [["호텔신라", -0.85, 35100.0], ["하나투어", -1.15, 30050.0], ["대한항공", 1.64, 31000.0]]}, {"g": "금융·밸류업", "n": "은행·보험", "a": 0.24, "s": [["KB금융", 0.45, 134600.0], ["신한지주", -0.12, 80000.0], ["하나금융지주", -0.38, 105200.0], ["우리금융지주", 0.88, 28700.0], ["삼성생명", 0.61, 245500.0], ["삼성화재", 0.0, 511000.0]]}, {"g": "금융·밸류업", "n": "증권", "a": -1.03, "s": [["미래에셋증권", -0.85, 23300.0], ["키움증권", 0.22, 224500.0], ["한국금융지주", -2.45, 135600.0]]}, {"g": "금융·밸류업", "n": "지주사", "a": -1.91, "s": [["SK", -1.08, 549000.0], ["삼성물산", -1.23, 280500.0], ["LG", -1.19, 99600.0], ["두산", -4.13, 557000.0]]}, {"g": "금융·밸류업", "n": "스테이블코인", "a": -2.72, "s": [["카카오페이", -5.89, 36750.0], ["위메이드", -2.41, 15770.0], ["우리기술투자", 0.13, 3960.0]]}, {"g": "소재·산업재", "n": "철강·비철", "a": -0.89, "s": [["POSCO홀딩스", -0.36, 273500.0], ["현대제철", -1.16, 29750.0], ["고려아연", -0.91, 975000.0], ["풍산", -1.13, 52300.0]]}, {"g": "소재·산업재", "n": "석유화학", "a": 5.87, "s": [["LG화학", 4.89, 268000.0], ["롯데케미칼", 8.46, 56400.0], ["금호석유화학", 4.26, 105200.0]]}, {"g": "소재·산업재", "n": "해운·운송", "a": -0.51, "s": [["HMM", 0.9, 22450.0], ["팬오션", -4.08, 4940.0], ["대한항공", 1.64, 31000.0]]}, {"g": "소재·산업재", "n": "건설", "a": -1.85, "s": [["현대건설", -4.26, 74100.0], ["GS건설", -1.19, 28950.0], ["DL이앤씨", -0.11, 46950.0]]}, {"g": "경기방어", "n": "통신", "a": -1.79, "s": [["SK텔레콤", -1.65, 71600.0], ["KT", -2.23, 46050], ["LG유플러스", -1.48, 14690]]}]};
+const S = {"prevYearEnd": 4309.63, "idx": {"KOSPI": {"price": 4985.14, "change_rate": -0.5, "advances": 267, "unchanged": 42, "declines": 597, "trading_value": 6148393, "year_high": 9385.59}, "KOSDAQ": {"price": 729.98, "change_rate": -1.42, "advances": 510, "unchanged": 60, "declines": 1175, "trading_value": 4126387, "year_high": 1229.42}, "KOSPI200": {"price": 762.05, "change_rate": -0.5, "advances": 70, "unchanged": 4, "declines": 126, "trading_value": 5525445, "year_high": 1518.11}}, "cap": [["삼성전자", 170300.0, -0.82, 9956212.0], ["SK하이닉스", 1153000.0, -0.17, 8149394.0], ["삼성전자우", 142750.0, -2.02, 1145385.0], ["SK스퀘어", 690000.0, 1.77, 910276.0], ["LG에너지솔루션", 359500.0, 3.16, 841230.0], ["삼성전기", 936000.0, 2.97, 699133.0], ["삼성바이오로직스", 1385000.0, -2.81, 672569.0], ["현대차", 263000.0, -2.23, 535117.0], ["셀트리온", 213500.0, -0.7, 495596.0], ["삼성생명", 245500.0, 0.61, 491000.0], ["KB금융", 134600.0, 0.45, 477410.0], ["삼성물산", 280500.0, -1.23, 454880.0], ["SK", 549000.0, -1.08, 398040.0], ["삼성SDI", 484000.0, 1.47, 390034.0], ["기아", 95800.0, -3.13, 374016.0], ["신한지주", 80000.0, -0.12, 370329.0], ["현대모비스", 390000.0, 0.26, 350300.0], ["한화에어로스페이스", 657000.0, -2.67, 338772.0], ["두산에너빌리티", 47350.0, -0.94, 303306.0], ["하나금융지주", 105200.0, -0.38, 283077.0], ["HD현대중공업", 263000.0, -1.13, 276048.0], ["LG전자", 149600.0, -1.19, 243675.0], ["NAVER", 147900.0, -5.13, 234699.0], ["삼성화재", 511000.0, 0.0, 228149.0], ["LS ELECTRIC", 146000.0, 0.27, 219000.0], ["POSCO홀딩스", 273500.0, -0.36, 216726.0], ["삼성에스디에스", 279000.0, -2.62, 215884.0], ["HMM", 22450.0, 0.9, 211757.0], ["우리금융지주", 28700.0, 0.88, 211441.0], ["고려아연", 975000.0, -0.91, 203511.0]], "gain": [["크라운해태홀딩스우", 7870, 22.2], ["KBI동양철관", 1315, 16.99], ["미래산업", 6000, 13.64], ["유니퀘스트", 12970, 11.91], ["디아이", 30600, 9.29], ["제주항공", 11450, 9.15], ["롯데케미칼", 56400, 8.46], ["메타케어", 891, 8.0], ["대한유화", 93100, 7.38], ["유니켐", 7150, 6.72]], "lose": [["오리엔트바이오", 1328, -15.25], ["포스코인터내셔널", 49000, -8.07], ["S-Oil", 89700, -7.62], ["화천기계", 4045, -6.15], ["카카오페이", 36750, -5.89], ["다이나맥", 1200, -5.81], ["NAVER", 147900, -5.13], ["화승엔터프라이즈", 1698, -3.85], ["삼성전자우", 142750, -2.02], ["코아스", 713, -1.66]], "tv": [["SK하이닉스", 1455799423500, -0.17], ["삼성전자", 1209771039300, -0.82], ["삼성전기", 283708068000, 2.97], ["삼성전자우", 224328141150, -2.02], ["SK스퀘어", 134110668500, 1.77], ["KB금융", 129986714100, 0.45], ["삼성SDI", 104697178000, 1.47], ["NAVER", 93820303150, -5.13], ["카카오페이", 75743453950, -5.89], ["삼성에스디에스", 70014265250, -2.62]], "sectors": [["음식료·담배", -0.97], ["섬유·의류", -0.93], ["종이·목재", -0.32], ["화학", -0.14], ["제약", -1.73], ["비금속", -1.63], ["금속", -1.06], ["기계·장비", -0.13], ["전기·전자", -0.07], ["의료·정밀기기", 2.52], ["운송장비·부품", -1.67], ["유통", -1.8], ["전기·가스", -0.64], ["건설", -2.04], ["운송·창고", 0.35], ["통신", -1.82], ["금융", 0.16], ["증권", -0.39], ["보험", 0.8], ["일반서비스", -0.7]], "news": [["112655", "굽네치킨, K콘텐츠 타고 필리핀서 영토 확장…현지 3호점 개점"], ["112637", "中매체들, G20 분열상 부각하며 '중국 존재감 확대' 집중조명"], ["112629", "[속보] 李대통령, 강금실·임웅순·홍익표 인사청문보고서 재송부 요청"], ["112625", "현대차 싼타페, 얼굴부터 심장까지 확 바꿨다"], ["112610", "AI가 유니콘 몸값 80% 날렸다…日스마트뉴스의 교훈"], ["112605", "[캐리해볼까] 컴투스, 카카오게임즈, 크래프톤, 엔씨"], ["112557", "\"매각 대신 리모델링\" 도로공사 수도권 사옥, 2년 공실 끝에 입주 결정"], ["112555", "해수부, 신기술 수산기자재 생산·구매업체에 최대 6년 자금지원"], ["112546", "[단독] 코레일·현대로템 ‘935억 철도 담합 손배소’ 조정 결렬… 내달 1심 선고"], ["112520", "투자주체별 매매동향 / 프로그램 매매동향"], ["112518", "韓 과학계 덮친 ‘난수 데이터’ 의혹… 카이스트·포스텍·IBS 연구팀 4곳 오류 인정"], ["112505", "美 민주당서도 ‘韓, 美 기업 차별’ 불만 확산… “301조 강경 대응 거론”"], ["112457", "경북도, '경북투자금융주식회사' 2028년 설립 추진"], ["112456", "DB손보·경산시, 딥테크 스타트업 육성 협약…‘임당유니콘파크’ 연계"]], "sites": [["네이버페이 증권", "https://finance.naver.com", "시세, 업종·테마별 등락, 리포트"], ["DART 전자공시", "https://dart.fss.or.kr", "사업보고서, 수주·증자 공시"], ["KRX 정보데이터시스템", "https://data.krx.co.kr", "투자자별 매매동향, 공매도 통계"], ["KIND 상장공시", "https://kind.krx.co.kr", "거래소 공시, 신규상장, 투자경고"], ["알파스퀘어", "https://alphasquare.co.kr", "테마별 설명과 관련주"], ["한경 컨센서스", "https://markets.hankyung.com/analyst", "증권사 리포트, 목표주가"], ["ETF CHECK", "https://www.etfcheck.co.kr", "ETF 구성 종목, 테마 ETF"], ["한국은행 ECOS", "https://ecos.bok.or.kr", "금리, 환율, 통화량"]], "codes": {"LIG넥스원": "079550", "엔씨소프트": "036570", "JYP Ent.": "035900", "에스엠": "041510", "LG": "003550", "두산": "000150", "KT": "030200", "LS": "006260", "SK": "034730", "NAVER": "035420"}, "map": {"asof": "2026-12-16 13:47", "sectors": [{"n": "반도체·IT", "cap": 22308908, "chg": 1.5, "st": [["삼성전자", 0.99, 10137447], ["SK하이닉스", 2.16, 8340229], ["삼성전자우", 0.14, 1170660], ["SK스퀘어", 3.69, 927426], ["삼성전기", 3.96, 705855], ["삼성에스디에스", -4.36, 212015], ["한미반도체", 4.85, 162793], ["LG", -0.99, 150890], ["현대오토에버", -5.43, 112164], ["LG씨엔에스", -2.24, 88941], ["LG이노텍", -0.63, 74188], ["이수페타시스", 0.13, 55938], ["대덕전자", 2.46, 41164], ["포스코DX", -3.6, 36640], ["LG디스플레이", -0.73, 34200], ["DB하이텍", 1.43, 33515], ["효성", 2.42, 24843]]}, {"n": "금융", "cap": 3333635, "chg": 0.31, "st": [["삼성생명", 0.61, 491000], ["KB금융", 1.12, 480602], ["신한지주", 0.25, 371718], ["하나금융지주", 0.0, 284153], ["삼성화재", 1.17, 230827], ["우리금융지주", 1.23, 212178], ["메리츠금융지주", 0.93, 199813], ["기업은행", -2.14, 138274], ["미래에셋증권", -1.06, 126252], ["카카오뱅크", 1.18, 102104], ["DB손해보험", 2.04, 101395], ["NH투자증권", 1.28, 87502], ["한국금융지주", -2.66, 75397], ["삼성증권", -1.57, 66975], ["키움증권", 0.22, 58883], ["카카오페이", -7.04, 49127], ["삼성카드", -1.33, 47097], ["JB금융지주", 2.06, 41594], ["BNK금융지주", -1.01, 39245], ["현대해상", 2.59, 32053], ["한화생명", 1.28, 30963], ["서울보증보험", -2.55, 24054], ["iM금융지주", -0.27, 22874], ["케이뱅크", -1.93, 19555]]}, {"n": "산업재", "cap": 2800558, "chg": 0.6, "st": [["LG에너지솔루션", 3.3, 842400], ["삼성SDI", 1.89, 391646], ["한화에어로스페이스", -2.52, 339287], ["HMM", 1.12, 212229], ["현대글로비스", -1.16, 160125], ["한화시스템", 0.29, 129221], ["대한항공", 0.49, 112860], ["한국항공우주", -1.81, 95331], ["LIG디펜스앤에어로스페이스", -2.67, 88110], ["포스코인터내셔널", -9.19, 85147], ["현대로템", -0.58, 74872], ["가온전선", 1.31, 69233], ["대한전선", -0.25, 39786], ["에스원", -1.54, 34622], ["엘앤에프", 0.67, 30475], ["일진전기", 5.4, 30256], ["팬오션", -4.37, 26328], ["에코프로머티", 1.45, 22342], ["CJ대한통운", -1.52, 16288]]}, {"n": "경기소비재", "cap": 2275856, "chg": -1.25, "st": [["현대차", -1.86, 537152], ["기아", -2.83, 375187], ["현대모비스", -0.9, 346258], ["LG전자", -1.12, 243838], ["한진칼", 0.75, 116033], ["한국타이어앤테크놀로지", 0.94, 79652], ["코웨이", -2.7, 68306], ["현대차2우B", -0.89, 53238], ["한온시스템", -0.71, 36073], ["현대차우", -0.07, 33809], ["강원랜드", -1.27, 28176], ["영원무역", -3.15, 27880], ["DN오토모티브", 2.38, 26447], ["에스엘", 6.72, 23967], ["F&F", -0.65, 23406], ["신세계", -1.64, 22668], ["한국앤컴퍼니", 4.52, 20838], ["현대지에프홀딩스", -1.19, 20415], ["롯데쇼핑", -2.5, 19887], ["영원무역홀딩스", -4.74, 19452], ["HL만도", 1.63, 19065], ["현대백화점", -0.25, 16810], ["미스토홀딩스", -2.57, 16113], ["금호타이어", -0.39, 14679], ["현대위아", 0.58, 14033], ["호텔신라", -0.42, 13835], ["더블유게임즈", -2.67, 12365], ["SK네트웍스", -0.18, 11354], ["파라다이스", -1.71, 8522], ["세방전지", -0.64, 6445], ["SNT모티브", -1.51, 6209], ["SNT홀딩스", -1.29, 5705], ["KG모빌리티", -2.33, 4240], ["명신산업", 2.55, 3799]]}, {"n": "중공업", "cap": 2067507, "chg": 0.41, "st": [["두산에너빌리티", 0.63, 308110], ["HD현대중공업", -0.19, 278672], ["LS ELECTRIC", 1.1, 220800], ["효성중공업", 2.41, 198426], ["HD현대일렉트릭", 4.73, 191410], ["HD한국조선해양", -2.71, 177641], ["한화오션", 1.18, 158109], ["삼성중공업", -2.06, 133936], ["HD현대마린솔루션", -2.63, 91236], ["두산", 0.17, 82862], ["두산밥캣", -0.32, 45484], ["HD건설기계", 3.55, 41607], ["산일전기", 0.84, 40387], ["두산로보틱스", -4.87, 35457], ["현대엘리베이터", -2.84, 25074], ["한화엔진", -1.34, 24575], ["HD현대마린엔진", -0.37, 13721]]}, {"n": "헬스케어", "cap": 1544398, "chg": -1.44, "st": [["삼성바이오로직스", -2.04, 677911], ["셀트리온", -0.7, 495596], ["삼성에피스홀딩스", -2.45, 89330], ["SK바이오팜", -1.72, 67036], ["한미약품", 0.22, 57584], ["유한양행", -2.85, 55285], ["한미사이언스", 2.44, 39951], ["한올바이오파마", -2.51, 32441], ["SK바이오사이언스", -1.19, 29264]]}, {"n": "지주·유틸리티", "cap": 1246037, "chg": -0.11, "st": [["삼성물산", 0.35, 462178], ["SK", 0.18, 403115], ["한국전력", -1.26, 176219], ["LS", 0.45, 68952], ["한화", 1.91, 67838], ["GS", -4.58, 67735]]}, {"n": "에너지·화학", "cap": 950010, "chg": 0.41, "st": [["LG화학", 5.48, 190246], ["SK이노베이션", -2.16, 152993], ["HD현대", -2.22, 118411], ["S-Oil", -7.62, 100987], ["한화솔루션", 0.22, 50938], ["KCC", 0.68, 37981], ["OCI홀딩스", 2.44, 35890], ["SKC", 0.29, 34074], ["이수스페셜티케미컬", 3.96, 27741], ["금호석유화학", 3.96, 26141], ["롯데케미칼", 8.27, 24083], ["한솔케미칼", -0.1, 20552], ["SK가스", -1.91, 18056], ["SK디스커버리", 4.98, 12120], ["효성티앤씨", -0.19, 11512], ["태광산업", -0.2, 11056], ["코오롱인더", -1.39, 10631], ["후성", 2.89, 10311], ["DL", 2.11, 9640], ["HS효성첨단소재", 2.33, 8279], ["롯데정밀화학", 1.27, 8256], ["SK케미칼", 4.4, 8208], ["한국카본", -1.07, 6692], ["대한유화", 6.23, 5987], ["OCI", 1.65, 4978], ["TKG휴켐스", 0.1, 4247]]}, {"n": "커뮤니케이션", "cap": 948930, "chg": -3.64, "st": [["NAVER", -5.39, 234064], ["SK텔레콤", -1.24, 154434], ["카카오", -5.59, 130907], ["KT", -1.59, 116812], ["크래프톤", -2.19, 91420], ["하이브", -5.92, 76687], ["LG유플러스", -1.48, 62348], ["엔씨소프트", -6.83, 38176], ["넷마블", -4.23, 24890], ["제일기획", 1.72, 19192]]}, {"n": "생활소비재", "cap": 919002, "chg": -1.17, "st": [["KT&G", -1.64, 168069], ["에이피알", -1.65, 111379], ["삼양식품", -1.25, 89492], ["아모레퍼시픽", -1.62, 81480], ["오리온", -0.77, 45656], ["코스맥스", -1.41, 39723], ["LG생활건강", -2.37, 37064], ["CJ", -2.15, 35888], ["한국콜마", -1.42, 32811], ["CJ제일제당", -1.99, 27414], ["롯데지주", 3.12, 26311], ["동서", -0.2, 25224], ["BGF리테일", 1.45, 24099], ["아모레퍼시픽홀딩스", 0.35, 22096], ["농심", -0.72, 20894], ["이마트", -2.7, 18535], ["달바글로벌", -3.81, 17716], ["GS리테일", -1.18, 17516], ["동원산업", 3.14, 15957], ["오리온홀딩스", -0.6, 14859], ["롯데웰푸드", -0.14, 13595], ["오뚜기", 0.33, 12204], ["하이트진로", -1.14, 11509], ["롯데칠성", -1.44, 9511]]}, {"n": "철강·소재", "cap": 675141, "chg": -0.12, "st": [["POSCO홀딩스", -0.18, 217122], ["고려아연", -1.73, 201842], ["포스코퓨처엠", 2.36, 165617], ["현대제철", -1.5, 39567], ["풍산", -0.95, 14685], ["세아베스틸지주", -0.9, 13753], ["삼아알미늄", 0.53, 8666], ["세아제강지주", -1.03, 4796], ["풍산홀딩스", -0.29, 4788], ["KG스틸", 0.35, 4305]]}, {"n": "건설", "cap": 383663, "chg": -0.55, "st": [["삼성E&A", 0.31, 128576], ["현대건설", -3.1, 83517], ["대우건설", -2.12, 45526], ["한전기술", 3.15, 30003], ["GS건설", -0.51, 24947], ["DL이앤씨", -0.11, 18167], ["IPARK현대산업개발", 1.02, 16345], ["HDC", 2.12, 12223], ["한일시멘트", -1.47, 11341], ["경동나비엔", 1.12, 9207], ["아이에스동서", -2.73, 3811]]}], "rest": {"count": 738, "cap": 1338677}, "total": 945, "live": 207, "liveCap": 39453645, "kospiAtSeed": 5040.3}, "sectorCodes": [["0005"], ["0006"], ["0007"], ["0008"], ["0009"], ["0010"], ["0011"], ["0012"], ["0013"], ["0014"], ["0015"], ["0016"], ["0017"], ["0018"], ["0019"], ["0020"], ["0021"], ["0024"], ["0025"], ["0026"]]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d=0) => Number(n).toLocaleString('ko-KR', {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%';
+const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function heatColor(v){
+  const k = Math.min(Math.abs(v)/4, 1);
+  if (Math.abs(v) < 0.05) return [css('--flat'), false];
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  const base = dark ? [42,31,27] : [255,243,239];
+  const to = v > 0 ? [200,16,46] : [29,95,180];
+  const c = base.map((b,i) => Math.round(b + (to[i]-b) * (0.18 + 0.82*k)));
+  return ['rgb('+c.join(',')+')', k > 0.42];
+}
+
+let st = {idx: S.idx, daily: DATA.daily, weekly: DATA.weekly, themes: DATA.themes, cap: S.cap, map: S.map, gain: S.gain, lose: S.lose, tv: S.tv, news: S.news, sectors: S.sectors, asof: DATA.asof};
+let mode = 'W';
+
+function renderHead(){
+  const k = st.idx.KOSPI, q = st.idx.KOSDAQ, t = st.idx.KOSPI200;
+  const ytd = (k.price / S.prevYearEnd - 1) * 100, fromHigh = (k.price / k.year_high - 1) * 100;
+  $('headline').textContent = `코스피 ${fmt(k.price)}, 6월 고점에서 ${Math.round(-fromHigh)}% 내려와 ${k.price >= 5000 ? '5,000선 위에서' : '5,000선을 두고'} 공방`;
+  const sorted = [...st.themes].sort((a,b) => b.a - a.a);
+  const top = sorted.slice(0,3).map(x => x.n).join('·'), bot = sorted.slice(-3).reverse().map(x => x.n).join('·');
+  $('lede').innerHTML = `오늘 코스피는 <b class="${cls(k.change_rate)}">${pct(k.change_rate)}</b>, 오른 종목 ${fmt(k.advances)}개에 내린 종목 ${fmt(k.declines)}개로 내린 쪽이 두 배가 넘습니다. 테마로는 ${esc(top)}가 강했고 ${esc(bot)}가 가장 약했습니다.`;
+  $('heatTitle').textContent = `테마별 등락: ${top}가 버티고 ${bot}가 밀렸습니다`;
+  const kp = [
+    ['코스피', fmt(k.price,2), k.change_rate],
+    ['코스닥', fmt(q.price,2), q.change_rate],
+    ['코스피200', fmt(t.price,2), t.change_rate],
+    ['연초 대비 (작년 말 ' + fmt(S.prevYearEnd) + ')', pct(ytd), null, cls(ytd)],
+    ['연중 고점 ' + fmt(k.year_high) + ' 대비', pct(fromHigh), null, cls(fromHigh)],
+    ['코스피 거래대금', (k.trading_value/1e6).toFixed(1) + '조원', null]
+  ];
+  $('kpis').innerHTML = kp.map(([l, v, c, kc]) => `<div class="kpi"><span>${esc(l)}</span><b class="${kc||''}">${esc(v)}</b>${c==null?'':`<i class="${cls(c)}">${pct(c)}</i>`}</div>`).join('');
+  breadth('breadth','breadthLegend',k); breadth('breadthQ','breadthQLegend',q);
+}
+function breadth(id, lid, x){
+  const tot = x.advances + x.unchanged + x.declines;
+  const seg = [[x.advances,'var(--up)','상승'],[x.unchanged,'var(--mut)','보합'],[x.declines,'var(--dn)','하락']];
+  $(id).innerHTML = seg.map(([n,c]) => `<div style="width:${n/tot*100}%;background:${c}">${n/tot > .08 ? fmt(n) : ''}</div>`).join('');
+  $(lid).innerHTML = seg.map(([n,,l]) => `<span>${l} ${fmt(n)}</span>`).join('');
+}
+
+function drawChart(){
+  const svg = $('chart'), W = svg.clientWidth || 600, H = svg.clientHeight || 340;
+  const rows = mode === 'W' ? st.weekly : st.daily;
+  const pad = {l:52, r:14, t:22, b:26};
+  const vals = rows.map(r => r[1]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo; lo -= span*.08; hi += span*.08;
+  const X = i => pad.l + i/(rows.length-1)*(W-pad.l-pad.r);
+  const Y = v => pad.t + (hi - v)/(hi - lo)*(H-pad.t-pad.b);
+  const step = Math.pow(10, Math.floor(Math.log10((hi-lo)/4))); const g = Math.ceil((hi-lo)/4/step)*step;
+  let out = '';
+  for (let v = Math.ceil(lo/g)*g; v <= hi; v += g) out += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--line')}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${css('--mut')}">${fmt(v)}</text>`;
+  const months = {};
+  rows.forEach((r,i) => { const m = r[0].slice(0,6); if (!(m in months)) months[m] = i; });
+  const mk = Object.entries(months); const every = Math.ceil(mk.length / Math.max(2, Math.floor(W/90)));
+  mk.forEach(([m,i],j) => { if (j % every === 0 && i > 0) out += `<text x="${X(i)}" y="${H-6}" font-size="12" text-anchor="middle" fill="${css('--mut')}">${m.slice(2,4)}.${+m.slice(4)}월</text>`; });
+  const path = rows.map((r,i) => (i?'L':'M') + X(i).toFixed(1) + ' ' + Y(r[1]).toFixed(1)).join('');
+  out += `<path d="${path} L${X(rows.length-1)} ${H-pad.b} L${X(0)} ${H-pad.b}Z" fill="${css('--teal')}" opacity=".10"/>`;
+  out += `<path d="${path}" fill="none" stroke="${css('--teal')}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  const imax = vals.indexOf(Math.max(...vals)), last = rows.length-1;
+  const lab = (i, txt, anchorBelow) => { const x = X(i), y = Y(rows[i][1]); const ta = x > W*.7 ? 'end' : x < W*.25 ? 'start' : 'middle';
+    return `<circle cx="${x}" cy="${y}" r="4" fill="${css('--cla')}"/><text x="${x + (ta==='end'?-6:ta==='start'?6:0)}" y="${anchorBelow ? y+18 : y-9}" font-size="13" font-weight="600" text-anchor="${ta}" fill="${css('--ink')}">${esc(txt)}</text>`; };
+  out += lab(imax, `종가 고점 ${fmt(rows[imax][1])}`, false);
+  out += lab(last, `지금 ${fmt(rows[last][1])}`, rows[last][1] > (lo+hi)/2);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+}
+
+function renderSectors(){
+  const s = [...st.sectors].sort((a,b) => b[1]-a[1]);
+  const m = Math.max(3, ...s.map(x => Math.abs(x[1])));
+  $('sectors').innerHTML = s.map(([n,v]) => `<div class="bar"><span>${esc(n)}</span><span class="t"><i style="background:${v>=0?'var(--up)':'var(--dn)'};${v>=0?`left:50%;width:${v/m*50}%`:`right:50%;width:${-v/m*50}%`}"></i></span><em class="${cls(v)}">${pct(v)}</em></div>`).join('');
+}
+
+function renderHeat(){
+  const groups = [...new Set(st.themes.map(t => t.g))];
+  $('heat').innerHTML = groups.map(g => {
+    const ts = st.themes.filter(t => t.g === g);
+    return `<div class="grp"><h3>${esc(g)}</h3><div class="tiles">${ts.map((t,i) => { const [bg, light] = heatColor(t.a);
+      return `<button class="tile" style="background:${bg};color:${light?'#fff':'inherit'}" aria-expanded="false" data-k="${esc(t.n)}"><b>${esc(t.n)}</b><strong>${pct(t.a)}</strong><small>${t.s.map(s => esc(s[0])).join(', ')}</small></button>`; }).join('')}</div></div>`;
+  }).join('');
+}
+$('heat').addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  const t = st.themes.find(x => x.n === b.dataset.k); const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', open); b.classList.toggle('open', open);
+  b.querySelector('small').innerHTML = open ? t.s.map(s => `${esc(s[0])} <b>${pct(s[1])}</b>`).join('<br>') : t.s.map(s => esc(s[0])).join(', ');
+});
+
+function squarify(items, x, y, w, h, out){
+  if (!items.length) return;
+  if (items.length === 1) { out.push({...items[0], x, y, w, h}); return; }
+  const total = items.reduce((a,b) => a + b.v, 0);
+  let acc = 0, i = 0;
+  while (i < items.length - 1 && (acc + items[i].v) <= total/2) acc += items[i++].v;
+  if (i === 0) acc = items[i++].v;
+  const A = items.slice(0,i), B = items.slice(i), f = acc/total;
+  if (w >= h) { squarify(A, x, y, w*f, h, out); squarify(B, x+w*f, y, w*(1-f), h, out); }
+  else { squarify(A, x, y, w, h*f, out); squarify(B, x, y+h*f, w, h*(1-f), out); }
+}
+function drawTree(){
+  const el = $('tree'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const M = st.map, groups = M.sectors.map(s => ({...s, v: s.cap}));
+  groups.push({n: `나머지 ${M.rest.count}종목`, v: M.rest.cap, rest: true});
+  const g = []; squarify(groups.sort((a,b) => b.v-a.v), 0, 0, W, H, g);
+  let html = '';
+  g.forEach(s => {
+    if (s.rest) { const big = s.w > 90 && s.h > 44;
+      html += `<div class="rest" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px" title="${esc(s.n)} · 추정 시총 ${fmt(s.v/10000)}조">${big?`<b>${esc(s.n)}</b>추정 ${fmt(s.v/10000)}조${s.h>70?'<br>시세 미포함':''}`:''}</div>`; return; }
+    const head = s.w > 60 && s.h > 46 ? 20 : 0;
+    html += `<div class="sec" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px">${head?`<i title="${esc(s.n)}">${esc(s.n)} ${pct(s.chg)}</i>`:''}</div>`;
+    const out = []; squarify(s.st.map(x => ({n:x[0], c:x[1], v:x[2]})), s.x+2, s.y+2+head, s.w-4, s.h-4-head, out);
+    out.forEach(r => { const [bg, light] = heatColor(r.c); const big = r.w > 62 && r.h > 34;
+      html += `<div class="${light?'':'light'}${r.w<24||r.h<24?' tiny':''}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;background:${bg}" title="${esc(s.n)} · ${esc(r.n)} ${pct(r.c)} · ${fmt(r.v/10000,1)}조">${big?`<b>${esc(r.n)}</b>${pct(r.c)}${r.w>110&&r.h>62?`<br>${fmt(r.v/10000,1)}조`:''}`:''}</div>`; });
+  });
+  el.innerHTML = html;
+  const tot = M.sectors.reduce((a,s) => a + s.cap, 0) + M.rest.cap, live = M.sectors.reduce((a,s) => a + s.st.length, 0);
+  const semi = M.sectors.find(s => s.n === '반도체·IT');
+  $('mapSub').textContent = `코스피 ${M.total}종목 전체(약 ${fmt(tot/10000)}조원)를 업종으로 묶었습니다. 면적은 시가총액, 색은 오늘 등락률입니다. 시세를 받은 ${live}종목이 시총의 ${Math.round((1-M.rest.cap/tot)*100)}%를 차지하고, 나머지 ${M.rest.count}종목은 빗금 칸 하나로 모았습니다. 반도체·IT 한 업종이 전체의 ${Math.round(semi.cap/tot*100)}%입니다. ${M.asof} 기준.`;
+  $('secList').innerHTML = [...M.sectors].sort((a,b) => b.chg-a.chg).map(s => `<div><b>${esc(s.n)}</b><span>${fmt(s.cap/10000)}조</span><em class="${cls(s.chg)}" style="font-style:normal;font-weight:600">${pct(s.chg)}</em></div>`).join('');
+}
+
+function renderTables(){
+  const row = (n, a, c) => `<tr><td>${esc(n)}</td><td class="n">${a}</td><td class="n ${cls(c)}">${pct(c)}</td></tr>`;
+  $('gain').innerHTML = st.gain.slice(0,10).map(x => row(x[0], fmt(x[1]), x[2])).join('');
+  $('lose').innerHTML = st.lose.slice(0,10).map(x => row(x[0], fmt(x[1]), x[2])).join('');
+  $('tv').innerHTML = st.tv.slice(0,10).map(x => row(x[0], fmt(x[1]/1e8) + '억', x[2])).join('');
+  $('news').innerHTML = st.news.slice(0,14).map(x => `<li><time>${esc(x[0].slice(0,2))}:${esc(x[0].slice(2,4))}</time>${esc(x[1])}</li>`).join('');
+  $('sites').innerHTML = S.sites.map(([n,u,d]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span>${esc(d)}</span></a>`).join('');
+}
+
+function renderAll(){ $('asof').textContent = `${st.asof} 기준 · 한국투자증권(KIS) 시세`; $('footData').textContent = `데이터: 한국투자증권 Open API 지수·업종·순위·종목 시세, ${st.asof}(한국시간) 값입니다. 지수 차트는 일·주 종가입니다. 테마 평균은 대표 종목의 단순 평균이라 시가총액 가중 지수와 다를 수 있습니다. 투자 권유가 아닙니다.`; renderHead(); drawChart(); renderSectors(); renderHeat(); drawTree(); renderTables(); }
+renderAll();
+$('tW').addEventListener('click', () => { mode = 'W'; $('tW').setAttribute('aria-pressed','true'); $('tD').setAttribute('aria-pressed','false'); drawChart(); });
+$('tD').addEventListener('click', () => { mode = 'D'; $('tD').setAttribute('aria-pressed','true'); $('tW').setAttribute('aria-pressed','false'); drawChart(); });
+const ro = new ResizeObserver(() => { drawChart(); drawTree(); }); ro.observe($('chart')); ro.observe($('tree'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* 실시간 다시 받기: 보는 사람의 PlayMCP 커넥터로 KIS 시세를 새로 가져옵니다 */
+const SV = 'PlayMCP';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let mcp = null;
+const unwrap = res => { let p = res && res.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch(e) {} } if (!p || !p.data) throw {code:'tool_error', message:'응답 형식이 예상과 다릅니다'}; return p.data; };
+async function call(tool, input){
+  try { return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+  catch (e) {
+    if (e && e.retryable) { await sleep((e.retryAfterMs || 1500) + Math.random()*500); return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+    if (e && /Too Many/i.test(e.message || '')) { await sleep(2500); return unwrap(await mcp.callTool(SV, tool, input, {cache:false})); }
+    throw e;
+  }
+}
+const msgFor = e => ({needs_reauth:'PlayMCP 연결이 만료됐어요. claude.ai 설정 → 커넥터에서 다시 연결해 주세요.', server_not_connected:'PlayMCP 커넥터가 연결돼 있지 않아요. claude.ai 설정 → 커넥터에서 추가해 주세요.', approval_required:'커넥터 사용 허락이 필요해요. 버튼을 다시 눌러 허용해 주세요.', not_in_manifest:'이 페이지에서 PlayMCP 사용이 꺼져 있어요.', blocked_by_policy:'이 도구는 지금 쓸 수 없어요.', selection_required:'같은 이름의 커넥터가 여러 개예요. 하나를 골라 주세요.'}[e && e.code] || ('일부를 받지 못했어요' + (e && e.message ? ': ' + e.message : '')));
+
+async function refresh(){
+  const btn = $('refresh'); btn.disabled = true; let failed = 0, lastErr = null;
+  const step = async (label, fn) => { $('status').textContent = label + ' 받는 중…'; try { await fn(); } catch (e) { failed++; lastErr = e; } await sleep(250); };
+  await step('지수', async () => { for (const ix of ['KOSPI','KOSDAQ','KOSPI200']) { st.idx[ix] = await call('koreaStock-market_get_index', {index: ix, mode: 'quote'}); await sleep(200); } });
+  await step('일봉', async () => { const d = await call('koreaStock-market_get_index', {index:'KOSPI', mode:'history', limit:100}); st.daily = d.rows.map(r => [r.date, r.close]).reverse(); });
+  await step('주봉', async () => { const d = await call('koreaStock-market_get_index', {index:'KOSPI', mode:'history', period:'W', limit:60}); st.weekly = d.rows.map(r => [r.date, r.close]).reverse(); st.weekly[st.weekly.length-1][1] = st.idx.KOSPI.price; });
+  await step('시가총액 순위', async () => { const d = await call('koreaStock-market_get_movers', {ranking_type:'market_cap', market:'KOSPI', limit:30}); st.cap = d.items.map(x => [x.name, x.price, x.change_rate, x.market_cap]); const by = Object.fromEntries(d.items.map(x => [x.name, x])); st.map.sectors.forEach(s => { s.st.forEach(r => { const x = by[r[0]]; if (x) { r[1] = x.change_rate; r[2] = x.market_cap; } }); s.cap = s.st.reduce((a,r) => a + r[2], 0); s.chg = s.st.reduce((a,r) => a + r[1]*r[2], 0) / s.cap; }); st.map.asof = '상위 30종목은 방금 다시 받은 값, 나머지는 ' + S.map.asof; });
+  await step('등락률 순위', async () => {
+    const a = await call('koreaStock-market_get_movers', {ranking_type:'change_rate', market:'KOSPI', limit:30}); await sleep(200);
+    const b = await call('koreaStock-market_get_movers', {ranking_type:'change_rate', market:'KOSPI', direction:'bottom', limit:30});
+    st.gain = a.items.filter(x => x.change_rate > 0).sort((p,q) => q.change_rate - p.change_rate).map(x => [x.name, x.price, x.change_rate]);
+    st.lose = b.items.filter(x => x.change_rate < 0).sort((p,q) => p.change_rate - q.change_rate).map(x => [x.name, x.price, x.change_rate]);
+  });
+  await step('거래대금 순위', async () => { const d = await call('koreaStock-market_get_movers', {ranking_type:'trading_value', market:'KOSPI', limit:15}); st.tv = d.items.map(x => [x.name, x.trading_value, x.change_rate]); });
+  await step('업종 지수', async () => { const out = []; for (const [code] of S.sectorCodes) { try { const d = await call('koreaStock-market_get_sector', {sector_code: code, limit: 1}); out.push([d.sector_name, d.snapshot.change_rate]); } catch (e) { failed++; lastErr = e; } await sleep(350); } if (out.length) st.sectors = out; });
+  await step('뉴스', async () => { const d = await call('koreaStock-market_get_news', {limit: 40}); st.news = d.items.filter(x => !/부고|주주명부|기준일 설정/.test(x.title)).map(x => [x.time, x.title]); });
+  const names = [...new Set(st.themes.flatMap(t => t.s.map(s => s[0])))];
+  const px = {}; st.cap.forEach(c => px[c[0]] = c[2]);
+  let n = 0;
+  for (const nm of names) {
+    n++; if (nm in px) continue;
+    $('status').textContent = `테마 종목 ${n}/${names.length} 받는 중…`;
+    try { const d = await call('koreaStock-stock_get_quote', {stock_code: S.codes[nm] || nm, include_extended: false}); px[nm] = d.change_rate; } catch (e) { failed++; lastErr = e; }
+    await sleep(350);
+  }
+  st.themes.forEach(t => { t.s.forEach(s => { if (s[0] in px) s[1] = px[s[0]]; }); t.a = +(t.s.reduce((a,s) => a + s[1], 0) / t.s.length).toFixed(2); });
+  const now = new Date(); const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  $('asof').textContent = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 ${hh}:${mm}에 다시 받음 · 한국투자증권(KIS) 시세`;
+  renderAll();
+  $('status').textContent = failed ? msgFor(lastErr) + ` (${failed}건 실패, 나머지는 새 값)` : '모두 새로 받았어요.';
+  btn.disabled = false;
+}
+
+(async () => {
+  try { mcp = await claude.use('mcp'); } catch (e) { mcp = null; }
+  if (!mcp) { $('liveNote').textContent = '평일 장 마감 뒤(16시 10분 무렵) 자동으로 새 데이터를 받아 이 페이지를 다시 만듭니다.'; return; }
+  $('refresh').hidden = false; $('refresh').addEventListener('click', refresh);
+  $('liveNote').textContent = '"지금 시세로 다시 받기"는 보는 분의 PlayMCP 커넥터로 KIS 시세를 새로 받아 화면 전체를 다시 그립니다. 테마 종목까지 받는 데 1분 남짓 걸립니다.';
+})();
+/* 3개월 자금 흐름 탭 */
+const F = {"weeks": ["09.14", "09.21", "09.28", "10.06", "10.12", "10.19", "10.26", "11.02", "11.09", "11.16", "11.23", "11.30", "12.07", "12.14"], "kospi": [100.0, 102.7, 101.6, 96.1, 82.2, 80.5, 83.1, 73.4, 76.7, 70.6, 71.3, 76.0, 73.5, 73.3], "k3": -0.2674, "k4": 0.0371, "kospiNow": 5050.82, "kospi0": 6894.23, "themes": [{"g": "반도체·IT", "n": "메모리·HBM", "s": ["삼성전자", "SK하이닉스", "SK스퀘어"], "r3": -0.3456, "r4": 0.0015, "dcap": -1004.2, "cap": 1901.6, "tv": -0.0118, "shE": 0.6364, "shL": 0.5995, "idx": [100.0, 105.5, 102.9, 95.9, 75.9, 76.0, 81.8, 67.1, 72.6, 65.3, 64.5, 70.3, 65.1, 65.4]}, {"g": "반도체·IT", "n": "반도체 장비", "s": ["한미반도체", "원익IPS"], "r3": -0.3039, "r4": 0.1065, "dcap": -8.5, "cap": 19.5, "tv": -0.2927, "shE": 0.018, "shL": 0.0121, "idx": [100.0, 104.6, 115.0, 112.5, 89.1, 80.4, 76.4, 65.6, 74.3, 62.9, 66.0, 69.1, 64.9, 69.6]}, {"g": "반도체·IT", "n": "반도체 소재·부품", "s": ["리노공업", "ISC", "솔브레인"], "r3": -0.2975, "r4": 0.0384, "dcap": -3.5, "cap": 8.2, "tv": -0.3045, "shE": 0.0073, "shL": 0.0048, "idx": [100.0, 110.3, 118.9, 119.5, 96.6, 86.2, 83.8, 67.8, 79.7, 67.7, 73.9, 71.9, 66.7, 70.3]}, {"g": "반도체·IT", "n": "기판·MLCC", "s": ["삼성전기", "이수페타시스", "LG이노텍"], "r3": -0.322, "r4": 0.2129, "dcap": -39.3, "cap": 82.8, "tv": 0.078, "shE": 0.0677, "shL": 0.0696, "idx": [100.0, 108.2, 113.5, 111.6, 85.3, 80.0, 83.4, 61.2, 62.3, 55.9, 58.8, 68.6, 64.4, 67.8]}, {"g": "반도체·IT", "n": "광통신", "s": ["대한광통신"], "r3": -0.1692, "r4": 0.0891, "dcap": -0.5, "cap": 2.3, "tv": -0.5821, "shE": 0.0168, "shL": 0.0067, "idx": [100.0, 96.6, 97.2, 92.6, 72.8, 75.8, 75.3, 57.8, 72.5, 76.3, 76.9, 77.0, 82.6, 83.1]}, {"g": "반도체·IT", "n": "온디바이스 AI", "s": ["LG전자"], "r3": -0.2424, "r4": 0.152, "dcap": -7.8, "cap": 24.4, "tv": -0.1467, "shE": 0.0099, "shL": 0.0081, "idx": [100.0, 105.3, 108.9, 101.1, 85.5, 79.2, 76.0, 69.9, 68.3, 65.8, 73.0, 76.9, 73.4, 75.8]}, {"g": "에너지·전력", "n": "전력설비", "s": ["HD현대일렉트릭", "효성중공업", "LS ELECTRIC"], "r3": -0.2815, "r4": 0.3247, "dcap": -23.7, "cap": 60.5, "tv": 0.3687, "shE": 0.0178, "shL": 0.0232, "idx": [100.0, 98.0, 96.2, 87.5, 71.0, 68.2, 64.2, 53.4, 59.2, 54.2, 58.1, 73.6, 69.7, 71.8]}, {"g": "에너지·전력", "n": "전선·케이블", "s": ["LS", "대한전선"], "r3": -0.3267, "r4": 0.2795, "dcap": -5.3, "cap": 10.8, "tv": -0.158, "shE": 0.0082, "shL": 0.0066, "idx": [100.0, 98.6, 94.9, 84.9, 71.8, 67.0, 62.5, 53.1, 58.4, 52.6, 53.4, 66.0, 65.4, 67.3]}, {"g": "에너지·전력", "n": "원전·SMR", "s": ["두산에너빌리티", "한전기술"], "r3": -0.4311, "r4": 0.1879, "dcap": -25.3, "cap": 33.3, "tv": -0.4443, "shE": 0.0173, "shL": 0.0091, "idx": [100.0, 96.3, 95.5, 91.9, 76.0, 70.0, 64.5, 52.9, 55.1, 47.9, 51.5, 58.2, 56.1, 56.9]}, {"g": "에너지·전력", "n": "태양광·풍력", "s": ["한화솔루션", "씨에스윈드"], "r3": -0.2065, "r4": 0.1294, "dcap": -1.8, "cap": 6.8, "tv": -0.3451, "shE": 0.008, "shL": 0.005, "idx": [100.0, 101.4, 122.2, 122.1, 107.6, 96.4, 78.3, 92.7, 84.9, 70.3, 74.5, 82.7, 78.4, 79.4]}, {"g": "에너지·전력", "n": "수소", "s": ["두산퓨얼셀"], "r3": -0.4509, "r4": 0.1631, "dcap": -1.5, "cap": 1.8, "tv": -0.3186, "shE": 0.0021, "shL": 0.0013, "idx": [100.0, 92.7, 90.1, 86.0, 69.1, 62.1, 56.9, 52.0, 55.3, 47.2, 49.5, 57.7, 54.5, 54.9]}, {"g": "조선·방산·우주", "n": "조선", "s": ["HD현대중공업", "한화오션"], "r3": -0.403, "r4": 0.1328, "dcap": -29.2, "cap": 43.3, "tv": -0.2071, "shE": 0.0089, "shL": 0.0068, "idx": [100.0, 95.9, 93.5, 84.7, 77.1, 66.4, 59.8, 57.1, 58.7, 52.7, 54.3, 56.4, 57.9, 59.7]}, {"g": "조선·방산·우주", "n": "조선기자재", "s": ["HD현대마린솔루션", "한화엔진"], "r3": -0.2451, "r4": 0.1439, "dcap": -3.7, "cap": 11.5, "tv": -0.451, "shE": 0.0037, "shL": 0.0019, "idx": [100.0, 96.0, 94.8, 86.6, 82.3, 75.1, 64.1, 60.3, 65.7, 66.0, 68.9, 69.0, 71.1, 75.5]}, {"g": "조선·방산·우주", "n": "방산", "s": ["한화에어로스페이스", "LIG넥스원", "한국항공우주"], "r3": -0.3829, "r4": 0.073, "dcap": -32.2, "cap": 51.9, "tv": -0.1784, "shE": 0.0158, "shL": 0.0123, "idx": [100.0, 94.9, 100.5, 84.3, 81.6, 72.4, 64.5, 60.5, 60.2, 57.5, 63.3, 68.3, 65.1, 61.7]}, {"g": "조선·방산·우주", "n": "우주항공·위성", "s": ["쎄트렉아이", "한국항공우주"], "r3": -0.2171, "r4": 0.0116, "dcap": -2.9, "cap": 10.5, "tv": -0.0535, "shE": 0.0024, "shL": 0.0022, "idx": [100.0, 98.3, 103.0, 93.1, 82.8, 78.0, 75.0, 78.0, 80.2, 77.4, 81.9, 85.2, 80.2, 78.3]}, {"g": "모빌리티·2차전지", "n": "2차전지 셀", "s": ["LG에너지솔루션", "삼성SDI"], "r3": -0.0441, "r4": 0.201, "dcap": -5.7, "cap": 123.1, "tv": 0.9253, "shE": 0.0183, "shL": 0.0336, "idx": [100.0, 96.5, 100.5, 108.5, 106.4, 100.3, 99.3, 90.6, 88.9, 79.6, 85.9, 84.7, 88.4, 95.6]}, {"g": "모빌리티·2차전지", "n": "2차전지 소재", "s": ["포스코퓨처엠", "에코프로비엠", "LG화학"], "r3": -0.0117, "r4": 0.2289, "dcap": -0.5, "cap": 45.9, "tv": -0.021, "shE": 0.0099, "shL": 0.0092, "idx": [100.0, 97.1, 102.4, 110.2, 96.1, 87.0, 87.7, 85.4, 89.4, 80.4, 88.3, 88.3, 93.5, 98.8]}, {"g": "모빌리티·2차전지", "n": "자동차·부품", "s": ["현대차", "기아", "현대모비스"], "r3": -0.1888, "r4": 0.0959, "dcap": -29.3, "cap": 125.9, "tv": 0.1537, "shE": 0.022, "shL": 0.0242, "idx": [100.0, 96.2, 95.6, 89.8, 88.7, 84.3, 80.0, 81.8, 79.4, 74.0, 78.4, 79.5, 81.5, 81.1]}, {"g": "모빌리티·2차전지", "n": "자율주행", "s": ["현대오토에버"], "r3": 0.115, "r4": 0.4204, "dcap": 1.2, "cap": 11.5, "tv": 2.5311, "shE": 0.001, "shL": 0.0033, "idx": [100.0, 102.2, 103.5, 97.6, 88.6, 87.8, 78.2, 73.6, 77.3, 78.5, 101.6, 102.0, 115.2, 111.5]}, {"g": "로봇·AI·인터넷", "n": "로봇", "s": ["레인보우로보틱스", "두산로보틱스"], "r3": 0.1132, "r4": 0.3094, "dcap": 1.5, "cap": 14.3, "tv": 3.3145, "shE": 0.0026, "shL": 0.0109, "idx": [100.0, 100.3, 104.0, 98.8, 82.4, 81.0, 81.7, 73.3, 80.5, 85.0, 107.0, 104.7, 111.9, 111.3]}, {"g": "로봇·AI·인터넷", "n": "AI 소프트웨어", "s": ["삼성에스디에스"], "r3": 0.2551, "r4": 0.3155, "dcap": 4.4, "cap": 21.6, "tv": 4.4683, "shE": 0.0017, "shL": 0.0089, "idx": [100.0, 100.5, 100.0, 89.0, 91.1, 97.3, 92.5, 99.3, 106.8, 95.4, 91.8, 108.4, 126.2, 125.5]}, {"g": "로봇·AI·인터넷", "n": "인터넷 플랫폼", "s": ["NAVER", "카카오"], "r3": -0.2069, "r4": -0.0682, "dcap": -9.5, "cap": 36.6, "tv": 0.1341, "shE": 0.0101, "shL": 0.0109, "idx": [100.0, 98.9, 98.0, 94.1, 92.3, 88.3, 87.4, 96.2, 89.6, 85.1, 85.8, 84.8, 83.6, 79.3]}, {"g": "로봇·AI·인터넷", "n": "게임", "s": ["크래프톤", "엔씨소프트"], "r3": -0.0606, "r4": -0.0074, "dcap": -0.8, "cap": 13.0, "tv": 0.0379, "shE": 0.0027, "shL": 0.0026, "idx": [100.0, 98.2, 103.0, 96.1, 96.1, 93.0, 91.3, 105.1, 93.3, 94.6, 98.7, 92.2, 94.1, 93.9]}, {"g": "로봇·AI·인터넷", "n": "양자", "s": ["엑스게이트"], "r3": 0.6505, "r4": 1.3352, "dcap": 0.3, "cap": 0.8, "tv": 0.3637, "shE": 0.0069, "shL": 0.0089, "idx": [100.0, 103.7, 106.9, 102.2, 93.5, 81.3, 89.3, 65.7, 77.8, 70.7, 81.2, 180.4, 164.5, 165.1]}, {"g": "로봇·AI·인터넷", "n": "보안", "s": ["안랩"], "r3": 2.9296, "r4": 1.4125, "dcap": 2.3, "cap": 3.1, "tv": 13.4062, "shE": 0.0008, "shL": 0.0104, "idx": [100.0, 108.9, 112.9, 110.4, 129.6, 115.0, 173.2, 145.3, 164.1, 162.9, 255.9, 244.0, 315.2, 393.0]}, {"g": "헬스케어", "n": "바이오시밀러·CDMO", "s": ["삼성바이오로직스", "셀트리온"], "r3": 0.0793, "r4": 0.0198, "dcap": 8.6, "cap": 116.8, "tv": 0.861, "shE": 0.0075, "shL": 0.0134, "idx": [100.0, 98.2, 99.2, 92.6, 99.2, 106.7, 107.0, 112.5, 108.5, 105.8, 107.3, 105.0, 110.8, 107.9]}, {"g": "헬스케어", "n": "신약·기술수출", "s": ["알테오젠", "유한양행"], "r3": -0.2299, "r4": -0.0116, "dcap": -5.3, "cap": 17.7, "tv": 0.3844, "shE": 0.0056, "shL": 0.0074, "idx": [100.0, 98.4, 101.2, 95.4, 95.6, 94.2, 87.2, 85.6, 78.2, 77.9, 82.3, 79.4, 74.7, 77.0]}, {"g": "헬스케어", "n": "미용의료", "s": ["파마리서치"], "r3": -0.2534, "r4": -0.1107, "dcap": -0.9, "cap": 2.5, "tv": 0.0434, "shE": 0.0017, "shL": 0.0017, "idx": [100.0, 98.5, 93.4, 92.4, 84.9, 73.1, 64.7, 71.6, 76.6, 84.0, 85.0, 77.7, 73.3, 74.7]}, {"g": "소비재·K-컬처", "n": "K-뷰티", "s": ["에이피알", "아모레퍼시픽"], "r3": -0.1333, "r4": 0.1304, "dcap": -3.0, "cap": 19.3, "tv": 0.5966, "shE": 0.0067, "shL": 0.0102, "idx": [100.0, 100.0, 97.0, 98.8, 91.9, 82.1, 78.2, 78.4, 73.2, 76.7, 88.3, 89.2, 87.3, 86.7]}, {"g": "소비재·K-컬처", "n": "K-푸드", "s": ["삼양식품"], "r3": -0.0846, "r4": -0.0348, "dcap": -0.8, "cap": 8.9, "tv": 0.4723, "shE": 0.0028, "shL": 0.0039, "idx": [100.0, 93.5, 93.2, 90.2, 94.5, 94.2, 87.5, 93.8, 93.1, 94.8, 100.2, 97.2, 94.0, 91.5]}, {"g": "소비재·K-컬처", "n": "엔터·K팝", "s": ["하이브", "JYP Ent."], "r3": 0.0923, "r4": -0.0293, "dcap": 0.8, "cap": 9.3, "tv": 1.8449, "shE": 0.0024, "shL": 0.0064, "idx": [100.0, 95.0, 94.2, 99.4, 105.8, 104.7, 95.8, 91.5, 97.0, 112.5, 116.3, 109.5, 108.5, 109.2]}, {"g": "소비재·K-컬처", "n": "여행·항공", "s": ["대한항공", "호텔신라"], "r3": 0.0239, "r4": -0.0275, "dcap": 0.3, "cap": 12.8, "tv": 0.1111, "shE": 0.0049, "shL": 0.0051, "idx": [100.0, 106.3, 103.4, 103.5, 90.2, 88.1, 89.9, 98.6, 104.9, 105.3, 102.0, 102.3, 104.3, 102.4]}, {"g": "금융·밸류업", "n": "은행·보험", "s": ["KB금융", "신한지주", "삼성생명"], "r3": -0.2066, "r4": -0.0503, "dcap": -34.9, "cap": 133.9, "tv": 0.0871, "shE": 0.0205, "shL": 0.0213, "idx": [100.0, 100.7, 97.6, 92.9, 87.0, 84.9, 88.8, 82.8, 87.4, 83.5, 81.0, 87.0, 84.0, 79.3]}, {"g": "금융·밸류업", "n": "증권", "s": ["미래에셋증권", "키움증권"], "r3": -0.2276, "r4": 0.2212, "dcap": -5.5, "cap": 18.5, "tv": 0.9544, "shE": 0.0029, "shL": 0.0054, "idx": [100.0, 101.7, 99.7, 93.8, 82.1, 78.4, 81.5, 70.3, 70.2, 63.3, 77.6, 82.1, 79.8, 77.3]}, {"g": "금융·밸류업", "n": "지주사", "s": ["SK", "삼성물산"], "r3": -0.1003, "r4": 0.1524, "dcap": -9.5, "cap": 85.3, "tv": 0.2407, "shE": 0.0107, "shL": 0.0126, "idx": [100.0, 107.7, 102.1, 95.1, 82.5, 83.5, 90.3, 79.5, 85.8, 78.1, 79.4, 90.2, 92.9, 90.0]}, {"g": "금융·밸류업", "n": "스테이블코인", "s": ["카카오페이", "위메이드"], "r3": -0.0835, "r4": 0.0788, "dcap": -0.5, "cap": 5.4, "tv": -0.2125, "shE": 0.0008, "shL": 0.0006, "idx": [100.0, 101.1, 100.2, 96.2, 89.4, 85.3, 84.6, 81.6, 81.6, 85.0, 85.7, 84.4, 86.4, 91.7]}, {"g": "소재·산업재", "n": "철강·비철", "s": ["POSCO홀딩스", "고려아연"], "r3": -0.1492, "r4": 0.1754, "dcap": -7.4, "cap": 42.0, "tv": 0.1671, "shE": 0.005, "shL": 0.0056, "idx": [100.0, 97.8, 96.2, 93.5, 88.1, 80.8, 81.4, 83.6, 81.2, 72.4, 76.2, 80.2, 85.6, 85.1]}, {"g": "소재·산업재", "n": "석유화학", "s": ["LG화학", "롯데케미칼"], "r3": -0.0073, "r4": 0.3156, "dcap": -0.2, "cap": 21.4, "tv": -0.0138, "shE": 0.0037, "shL": 0.0035, "idx": [100.0, 94.7, 98.1, 105.7, 94.1, 84.6, 86.2, 85.3, 85.3, 75.4, 81.3, 81.2, 90.2, 99.2]}, {"g": "소재·산업재", "n": "해운", "s": ["HMM", "팬오션"], "r3": 0.0509, "r4": 0.0135, "dcap": 1.2, "cap": 23.8, "tv": 0.4659, "shE": 0.0019, "shL": 0.0026, "idx": [100.0, 99.6, 104.1, 100.7, 113.5, 108.8, 110.8, 103.0, 100.9, 103.7, 104.7, 109.5, 111.8, 105.1]}, {"g": "소재·산업재", "n": "건설", "s": ["현대건설", "GS건설"], "r3": -0.3635, "r4": 0.0275, "dcap": -6.1, "cap": 10.7, "tv": -0.3776, "shE": 0.0077, "shL": 0.0046, "idx": [100.0, 96.4, 91.3, 86.5, 75.6, 75.2, 67.7, 66.0, 70.4, 61.9, 60.3, 67.5, 65.9, 63.6]}, {"g": "경기방어", "n": "통신", "s": ["SK텔레콤", "KT"], "r3": -0.1683, "r4": 0.0234, "dcap": -5.5, "cap": 27.0, "tv": 1.0248, "shE": 0.0043, "shL": 0.0083, "idx": [100.0, 98.3, 98.6, 95.9, 90.9, 85.5, 85.7, 92.6, 95.0, 81.3, 77.7, 80.8, 82.6, 83.2]}], "stocks": {"삼성전자": {"r3": -0.333, "r4": -0.0492, "tv": -0.0652, "cap": 995.6, "idx": [100.0, 109.4, 105.7, 100.4, 82.6, 82.6, 86.2, 72.3, 78.9, 70.2, 68.6, 72.3, 67.4, 66.7]}, "SK하이닉스": {"r3": -0.3603, "r4": 0.0674, "tv": 0.0414, "cap": 814.9, "idx": [100.0, 100.3, 99.1, 90.5, 68.5, 68.8, 76.4, 61.0, 65.5, 59.9, 59.8, 67.5, 62.7, 64.0]}, "SK스퀘어": {"r3": -0.3466, "r4": 0.0414, "tv": -0.1, "cap": 91.0, "idx": [100.0, 110.3, 107.5, 97.3, 72.7, 71.8, 83.1, 67.1, 70.6, 62.7, 63.7, 73.5, 63.0, 65.3]}, "한미반도체": {"r3": -0.275, "r4": 0.1125, "tv": 0.074, "cap": 16.1, "idx": [100.0, 103.2, 115.3, 113.1, 89.0, 80.9, 77.4, 68.4, 77.0, 65.2, 68.3, 71.7, 67.3, 72.5]}, "원익IPS": {"r3": -0.4148, "r4": 0.0838, "tv": -0.6058, "cap": 3.4, "idx": [100.0, 110.0, 113.7, 110.0, 89.7, 78.7, 72.8, 54.9, 64.0, 54.0, 57.4, 59.3, 55.7, 58.5]}, "리노공업": {"r3": -0.2428, "r4": 0.1621, "tv": -0.4432, "cap": 4.0, "idx": [100.0, 106.8, 121.1, 126.3, 101.7, 88.5, 80.6, 67.0, 74.1, 65.2, 75.3, 75.0, 72.3, 75.7]}, "ISC": {"r3": -0.3822, "r4": -0.0944, "tv": -0.0514, "cap": 2.4, "idx": [100.0, 114.1, 110.6, 107.0, 86.3, 79.6, 83.6, 64.9, 81.0, 68.2, 67.9, 65.4, 57.1, 61.8]}, "솔브레인": {"r3": -0.2825, "r4": -0.0063, "tv": -0.0715, "cap": 1.8, "idx": [100.0, 111.8, 126.9, 124.3, 101.5, 91.5, 90.9, 73.9, 89.4, 72.2, 80.2, 75.4, 69.5, 71.8]}, "삼성전기": {"r3": -0.3163, "r4": 0.2261, "tv": 0.167, "cap": 69.9, "idx": [100.0, 108.6, 113.9, 111.4, 85.6, 80.8, 86.2, 62.7, 61.6, 55.8, 59.1, 69.5, 64.5, 68.4]}, "이수페타시스": {"r3": -0.2604, "r4": 0.102, "tv": -0.0599, "cap": 5.5, "idx": [100.0, 114.7, 116.9, 121.0, 95.9, 83.9, 81.2, 59.9, 85.3, 67.1, 66.0, 74.1, 71.4, 74.0]}, "LG이노텍": {"r3": -0.406, "r4": 0.1813, "tv": -0.4264, "cap": 7.4, "idx": [100.0, 100.6, 107.9, 107.5, 76.4, 71.2, 61.3, 49.8, 53.9, 50.3, 51.8, 58.3, 59.6, 59.4]}, "대한광통신": {"r3": -0.1692, "r4": 0.0887, "tv": -0.5821, "cap": 2.3, "idx": [100.0, 96.6, 97.2, 92.6, 72.8, 75.8, 75.3, 57.8, 72.5, 76.3, 76.9, 77.0, 82.6, 83.1]}, "LG전자": {"r3": -0.2424, "r4": 0.1508, "tv": -0.1467, "cap": 24.4, "idx": [100.0, 105.3, 108.9, 101.1, 85.5, 79.2, 76.0, 69.9, 68.3, 65.8, 73.0, 76.9, 73.4, 75.8]}, "HD현대일렉트릭": {"r3": -0.2703, "r4": 0.3687, "tv": 0.4952, "cap": 18.7, "idx": [100.0, 97.7, 93.5, 83.6, 71.2, 64.8, 58.6, 50.6, 57.4, 53.3, 57.7, 72.8, 70.5, 73.0]}, "효성중공업": {"r3": -0.2676, "r4": 0.2716, "tv": 0.1579, "cap": 19.9, "idx": [100.0, 99.3, 95.5, 85.6, 66.1, 64.4, 62.1, 54.1, 62.0, 57.6, 59.1, 74.3, 71.4, 73.2]}, "LS ELECTRIC": {"r3": -0.3026, "r4": 0.3446, "tv": 0.5276, "cap": 21.9, "idx": [100.0, 97.2, 99.1, 92.4, 75.0, 74.2, 70.7, 55.1, 58.3, 51.9, 57.5, 73.6, 67.6, 69.7]}, "LS": {"r3": -0.3118, "r4": 0.331, "tv": 0.1296, "cap": 6.9, "idx": [100.0, 98.8, 91.7, 82.2, 70.0, 66.5, 62.2, 52.8, 58.1, 51.7, 51.5, 65.6, 65.9, 68.8]}, "대한전선": {"r3": -0.3514, "r4": 0.1993, "tv": -0.2727, "cap": 3.9, "idx": [100.0, 98.4, 100.2, 89.3, 74.9, 67.7, 62.9, 53.7, 59.0, 54.1, 56.6, 66.6, 64.7, 64.9]}, "두산에너빌리티": {"r3": -0.4329, "r4": 0.1816, "tv": -0.2969, "cap": 30.3, "idx": [100.0, 96.2, 95.5, 91.9, 76.1, 70.0, 64.5, 52.7, 55.2, 48.0, 51.7, 58.3, 56.2, 56.7]}, "한전기술": {"r3": -0.4126, "r4": 0.2476, "tv": -0.8225, "cap": 3.0, "idx": [100.0, 97.5, 95.0, 91.9, 75.3, 70.0, 64.5, 55.2, 54.1, 47.1, 49.0, 56.9, 54.5, 58.7]}, "한화솔루션": {"r3": -0.2113, "r4": 0.154, "tv": -0.3745, "cap": 5.0, "idx": [100.0, 102.8, 127.1, 126.8, 110.7, 100.2, 79.6, 91.7, 83.3, 68.3, 72.9, 82.4, 77.3, 78.9]}, "씨에스윈드": {"r3": -0.1926, "r4": 0.0587, "tv": -0.1702, "cap": 1.8, "idx": [100.0, 97.5, 107.8, 108.4, 98.4, 85.1, 74.5, 95.5, 89.7, 76.3, 79.1, 83.7, 81.8, 80.7]}, "두산퓨얼셀": {"r3": -0.4509, "r4": 0.1646, "tv": -0.3186, "cap": 1.8, "idx": [100.0, 92.7, 90.1, 86.0, 69.1, 62.1, 56.9, 52.0, 55.3, 47.2, 49.5, 57.7, 54.5, 54.9]}, "현대차": {"r3": -0.2726, "r4": 0.0412, "tv": -0.0457, "cap": 53.5, "idx": [100.0, 96.8, 94.9, 88.9, 85.5, 81.0, 77.3, 76.6, 73.8, 69.9, 73.7, 73.8, 74.4, 72.7]}, "HD현대중공업": {"r3": -0.4196, "r4": 0.081, "tv": -0.3253, "cap": 27.6, "idx": [100.0, 95.9, 92.6, 83.5, 76.4, 66.3, 59.6, 57.1, 58.9, 53.7, 54.5, 55.1, 56.4, 58.0]}, "한화오션": {"r3": -0.3715, "r4": 0.2375, "tv": 0.0082, "cap": 15.7, "idx": [100.0, 96.0, 95.1, 86.9, 78.4, 66.7, 60.3, 57.1, 58.3, 50.8, 53.9, 58.8, 60.8, 62.8]}, "HD현대마린솔루션": {"r3": -0.1768, "r4": 0.0958, "tv": -0.2183, "cap": 9.1, "idx": [100.0, 97.2, 94.9, 89.2, 86.0, 79.9, 66.8, 65.2, 71.2, 75.1, 77.4, 76.2, 78.7, 82.3]}, "한화엔진": {"r3": -0.4211, "r4": 0.3655, "tv": -0.5819, "cap": 2.5, "idx": [100.0, 92.8, 94.7, 80.0, 72.8, 62.9, 57.3, 47.5, 51.5, 42.4, 46.9, 50.6, 51.5, 57.9]}, "한화에어로스페이스": {"r3": -0.3896, "r4": 0.0876, "tv": -0.2732, "cap": 33.9, "idx": [100.0, 94.7, 99.4, 82.7, 82.4, 73.5, 64.6, 61.2, 59.5, 56.1, 61.5, 66.9, 64.9, 61.0]}, "LIG넥스원": {"r3": -0.4637, "r4": 0.1466, "tv": 0.0105, "cap": 8.6, "idx": [100.0, 93.0, 102.4, 82.8, 77.2, 63.9, 55.9, 43.8, 47.2, 46.8, 56.2, 60.8, 55.8, 53.6]}, "한국항공우주": {"r3": -0.2496, "r4": -0.0299, "tv": -0.1381, "cap": 9.4, "idx": [100.0, 98.2, 102.9, 93.5, 83.5, 78.7, 75.3, 79.0, 80.3, 77.3, 80.3, 84.1, 78.2, 75.0]}, "쎄트렉아이": {"r3": 0.2583, "r4": 0.5824, "tv": 0.4709, "cap": 1.1, "idx": [100.0, 99.1, 104.1, 87.3, 72.4, 67.2, 70.5, 63.9, 79.5, 79.5, 105.1, 102.0, 109.2, 125.8]}, "LG에너지솔루션": {"r3": -0.0137, "r4": 0.1987, "tv": 1.3402, "cap": 84.1, "idx": [100.0, 96.6, 101.9, 110.2, 110.7, 105.2, 98.8, 92.7, 89.1, 82.3, 87.0, 85.3, 90.7, 98.6]}, "삼성SDI": {"r3": -0.1035, "r4": 0.205, "tv": 0.6702, "cap": 39.0, "idx": [100.0, 96.3, 97.8, 105.2, 98.0, 90.7, 100.4, 86.5, 88.4, 74.4, 83.6, 83.4, 83.8, 89.6]}, "포스코퓨처엠": {"r3": 0.0092, "r4": 0.1636, "tv": -0.113, "cap": 16.5, "idx": [100.0, 97.8, 101.6, 105.0, 93.3, 87.4, 88.1, 88.0, 94.2, 86.7, 95.3, 97.1, 98.4, 100.9]}, "에코프로비엠": {"r3": -0.0744, "r4": 0.1741, "tv": 0.0163, "cap": 10.4, "idx": [100.0, 100.1, 110.3, 122.8, 101.9, 88.5, 86.7, 79.2, 86.6, 78.8, 87.7, 84.9, 88.9, 92.6]}, "기아": {"r3": -0.21, "r4": 0.0918, "tv": 0.335, "cap": 37.4, "idx": [100.0, 94.7, 92.6, 87.6, 90.4, 87.7, 78.4, 82.3, 77.6, 72.4, 77.7, 80.3, 79.9, 79.0]}, "현대모비스": {"r3": 0.0198, "r4": 0.1966, "tv": 0.3177, "cap": 35.0, "idx": [100.0, 97.0, 101.2, 94.7, 93.0, 86.7, 88.1, 92.1, 93.8, 85.2, 89.4, 90.6, 98.7, 102.0]}, "현대오토에버": {"r3": 0.115, "r4": 0.4207, "tv": 2.5311, "cap": 11.5, "idx": [100.0, 102.2, 103.5, 97.6, 88.6, 87.8, 78.2, 73.6, 77.3, 78.5, 101.6, 102.0, 115.2, 111.5]}, "레인보우로보틱스": {"r3": 0.2844, "r4": 0.3725, "tv": 5.5427, "cap": 10.8, "idx": [100.0, 99.3, 103.1, 98.4, 80.8, 80.8, 83.3, 73.6, 83.4, 93.6, 121.8, 117.4, 126.4, 128.4]}, "두산로보틱스": {"r3": -0.211, "r4": 0.1495, "tv": 0.5759, "cap": 3.5, "idx": [100.0, 102.3, 105.6, 99.7, 85.3, 81.4, 78.6, 72.8, 75.0, 68.6, 78.9, 80.8, 84.5, 78.9]}, "삼성에스디에스": {"r3": 0.2551, "r4": 0.315, "tv": 4.4683, "cap": 21.6, "idx": [100.0, 100.5, 100.0, 89.0, 91.1, 97.3, 92.5, 99.3, 106.8, 95.4, 91.8, 108.4, 126.2, 125.5]}, "NAVER": {"r3": -0.2499, "r4": -0.0823, "tv": 0.0991, "cap": 23.5, "idx": [100.0, 98.5, 97.2, 93.0, 91.0, 87.8, 87.2, 96.2, 87.3, 81.7, 82.7, 82.0, 80.4, 75.0]}, "카카오": {"r3": -0.1162, "r4": -0.0435, "tv": 0.2421, "cap": 13.1, "idx": [100.0, 99.7, 99.7, 96.3, 94.9, 89.3, 87.8, 96.3, 94.5, 92.4, 92.5, 90.8, 90.5, 88.4]}, "크래프톤": {"r3": -0.0195, "r4": -0.0074, "tv": 0.7422, "cap": 9.1, "idx": [100.0, 96.6, 97.1, 91.2, 94.7, 90.5, 88.8, 107.6, 97.1, 98.8, 102.7, 94.6, 96.9, 98.0]}, "엔씨소프트": {"r3": -0.1455, "r4": -0.0056, "tv": -0.3543, "cap": 3.9, "idx": [100.0, 101.4, 115.3, 106.2, 99.0, 98.1, 96.4, 99.8, 85.6, 85.9, 90.4, 87.2, 88.3, 85.5]}, "엑스게이트": {"r3": 0.6505, "r4": 1.3349, "tv": 0.3637, "cap": 0.8, "idx": [100.0, 103.7, 106.9, 102.2, 93.5, 81.3, 89.3, 65.7, 77.8, 70.7, 81.2, 180.4, 164.5, 165.1]}, "안랩": {"r3": 2.9296, "r4": 1.4122, "tv": 13.4062, "cap": 3.1, "idx": [100.0, 108.9, 112.9, 110.4, 129.6, 115.0, 173.2, 145.3, 164.1, 162.9, 255.9, 244.0, 315.2, 393.0]}, "삼성바이오로직스": {"r3": 0.0085, "r4": 0.0325, "tv": 0.6226, "cap": 67.3, "idx": [100.0, 97.7, 97.6, 87.9, 93.6, 105.7, 107.2, 109.3, 101.7, 97.7, 97.4, 94.7, 104.3, 100.8]}, "셀트리온": {"r3": 0.1929, "r4": 0.0047, "tv": 1.0948, "cap": 49.6, "idx": [100.0, 98.9, 101.8, 100.1, 108.1, 108.4, 106.8, 117.6, 119.3, 118.7, 123.2, 121.5, 121.2, 119.3]}, "알테오젠": {"r3": -0.3002, "r4": 0.0172, "tv": 0.345, "cap": 12.2, "idx": [100.0, 98.6, 102.4, 95.1, 92.3, 88.6, 83.4, 79.1, 69.5, 68.8, 73.5, 72.2, 66.5, 70.0]}, "유한양행": {"r3": -0.0105, "r4": -0.0682, "tv": 0.5849, "cap": 5.5, "idx": [100.0, 97.6, 97.6, 96.3, 105.9, 111.6, 98.9, 105.9, 105.5, 106.2, 109.6, 101.7, 100.5, 98.9]}, "파마리서치": {"r3": -0.2534, "r4": -0.1109, "tv": 0.0434, "cap": 2.5, "idx": [100.0, 98.5, 93.4, 92.4, 84.9, 73.1, 64.7, 71.6, 76.6, 84.0, 85.0, 77.7, 73.3, 74.7]}, "에이피알": {"r3": -0.1935, "r4": 0.2569, "tv": 0.6793, "cap": 11.2, "idx": [100.0, 100.4, 99.7, 101.2, 88.7, 77.5, 71.1, 69.6, 64.3, 64.2, 81.6, 83.8, 80.0, 80.7]}, "아모레퍼시픽": {"r3": -0.0342, "r4": -0.0065, "tv": 0.3588, "cap": 8.1, "idx": [100.0, 99.4, 92.5, 94.8, 97.1, 89.8, 90.0, 93.0, 88.0, 97.2, 99.4, 98.0, 99.3, 96.6]}, "삼양식품": {"r3": -0.0846, "r4": -0.0349, "tv": 0.4723, "cap": 8.9, "idx": [100.0, 93.5, 93.2, 90.2, 94.5, 94.2, 87.5, 93.8, 93.1, 94.8, 100.2, 97.2, 94.0, 91.5]}, "하이브": {"r3": 0.0699, "r4": -0.0332, "tv": 1.1148, "cap": 7.6, "idx": [100.0, 94.5, 93.6, 98.8, 106.6, 106.4, 94.6, 88.5, 93.9, 110.7, 113.7, 106.7, 106.1, 107.0]}, "대한항공": {"r3": 0.0478, "r4": -0.0223, "tv": 0.0797, "cap": 11.4, "idx": [100.0, 107.5, 104.4, 104.8, 89.9, 88.1, 90.6, 100.3, 107.7, 107.2, 102.9, 104.6, 106.8, 104.8]}, "JYP Ent.": {"r3": 0.2091, "r4": -0.0096, "tv": 5.8433, "cap": 1.7, "idx": [100.0, 97.9, 97.1, 102.7, 101.4, 95.7, 102.3, 107.3, 113.0, 122.1, 130.1, 123.9, 121.3, 120.9]}, "호텔신라": {"r3": -0.1385, "r4": -0.0701, "tv": 0.4445, "cap": 1.4, "idx": [100.0, 98.4, 96.3, 94.9, 91.9, 88.0, 84.8, 87.0, 85.7, 92.6, 96.0, 86.8, 87.1, 86.2]}, "KB금융": {"r3": -0.2253, "r4": -0.1109, "tv": 0.1076, "cap": 47.7, "idx": [100.0, 99.0, 95.7, 93.1, 91.5, 87.5, 88.9, 86.3, 90.9, 87.1, 82.9, 85.4, 82.0, 77.5]}, "신한지주": {"r3": -0.2688, "r4": -0.0661, "tv": -0.0227, "cap": 37.0, "idx": [100.0, 99.3, 95.2, 90.4, 84.8, 80.0, 81.4, 78.7, 81.6, 78.3, 76.2, 79.2, 77.5, 73.1]}, "삼성생명": {"r3": -0.1305, "r4": 0.0314, "tv": 0.1953, "cap": 49.1, "idx": [100.0, 103.9, 101.9, 94.9, 84.1, 86.4, 95.4, 82.7, 88.9, 84.3, 83.1, 95.6, 92.1, 86.9]}, "미래에셋증권": {"r3": -0.2622, "r4": 0.2315, "tv": 0.7068, "cap": 12.7, "idx": [100.0, 101.9, 100.0, 94.3, 81.0, 77.1, 80.6, 70.0, 67.5, 59.9, 73.1, 81.0, 77.3, 73.8]}, "키움증권": {"r3": -0.141, "r4": 0.1963, "tv": 1.3627, "cap": 5.9, "idx": [100.0, 101.3, 98.9, 92.6, 84.8, 81.7, 83.6, 71.0, 76.8, 71.8, 88.8, 84.8, 86.1, 85.9]}, "SK": {"r3": 0.0239, "r4": 0.2078, "tv": 0.6282, "cap": 39.8, "idx": [100.0, 112.1, 107.2, 101.8, 83.8, 85.4, 92.3, 81.7, 92.5, 84.8, 87.5, 101.7, 105.0, 102.4]}, "삼성물산": {"r3": -0.1866, "r4": 0.1066, "tv": -0.0272, "cap": 45.5, "idx": [100.0, 104.6, 98.6, 90.5, 81.6, 82.1, 88.9, 77.9, 81.2, 73.5, 73.8, 82.2, 84.5, 81.3]}, "카카오페이": {"r3": -0.0981, "r4": 0.0756, "tv": -0.228, "cap": 4.9, "idx": [100.0, 101.0, 99.8, 95.5, 88.9, 84.6, 84.1, 80.4, 80.5, 83.9, 84.0, 83.2, 85.2, 90.2]}, "위메이드": {"r3": 0.077, "r4": 0.1036, "tv": -0.1687, "cap": 0.5, "idx": [100.0, 101.7, 104.5, 103.8, 94.8, 93.3, 89.8, 94.6, 93.9, 97.6, 104.5, 97.1, 99.7, 107.7]}, "POSCO홀딩스": {"r3": -0.1548, "r4": 0.0833, "tv": 0.1339, "cap": 21.7, "idx": [100.0, 96.4, 96.3, 94.9, 91.8, 85.3, 84.7, 82.0, 85.1, 78.0, 80.0, 80.7, 85.8, 84.5]}, "고려아연": {"r3": -0.1432, "r4": 0.2926, "tv": 0.3015, "cap": 20.4, "idx": [100.0, 99.3, 96.1, 91.9, 84.2, 76.0, 77.9, 85.4, 77.0, 66.3, 72.2, 79.6, 85.4, 85.7]}, "LG화학": {"r3": 0.0075, "r4": 0.3251, "tv": 0.0653, "cap": 19.0, "idx": [100.0, 94.6, 98.3, 107.3, 95.1, 85.8, 88.0, 86.9, 86.9, 76.0, 82.6, 82.8, 92.1, 100.7]}, "롯데케미칼": {"r3": -0.1111, "r4": 0.2444, "tv": -0.4584, "cap": 2.4, "idx": [100.0, 95.6, 96.8, 94.6, 86.7, 76.4, 73.2, 74.0, 73.7, 71.4, 72.1, 69.9, 77.1, 88.9]}, "HMM": {"r3": 0.0817, "r4": 0.0158, "tv": 1.1243, "cap": 21.2, "idx": [100.0, 100.0, 103.4, 100.0, 113.0, 108.9, 112.3, 106.0, 103.1, 106.5, 107.7, 112.3, 114.4, 108.2]}, "팬오션": {"r3": -0.1443, "r4": -0.003, "tv": -0.2135, "cap": 2.6, "idx": [100.0, 97.4, 108.5, 104.9, 116.9, 107.8, 101.4, 84.3, 86.8, 85.8, 85.7, 91.5, 95.0, 85.6]}, "현대건설": {"r3": -0.399, "r4": 0.0316, "tv": -0.5209, "cap": 8.3, "idx": [100.0, 97.0, 91.7, 86.4, 75.2, 74.1, 67.0, 62.6, 67.1, 58.3, 57.4, 63.7, 62.2, 60.1]}, "GS건설": {"r3": -0.2076, "r4": 0.0192, "tv": -0.148, "cap": 2.5, "idx": [100.0, 93.9, 89.7, 87.1, 77.3, 80.1, 70.6, 80.7, 84.8, 77.7, 73.1, 84.4, 82.2, 79.2]}, "SK텔레콤": {"r3": -0.1962, "r4": 0.0287, "tv": 0.9268, "cap": 15.4, "idx": [100.0, 97.6, 99.1, 94.3, 87.9, 83.5, 84.5, 87.1, 94.1, 78.1, 73.1, 78.7, 80.5, 80.4]}, "KT": {"r3": -0.1283, "r4": 0.0154, "tv": 1.468, "cap": 11.6, "idx": [100.0, 99.4, 97.9, 98.3, 95.1, 88.3, 87.4, 100.6, 96.2, 85.8, 84.2, 83.7, 85.5, 87.2]}}, "asof": "2026-12-16 13:08"};
+const P = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v*100).toFixed(1) + '%';
+const PX = v => { const a = Math.abs(v*100); return (v > 0 ? '+' : v < 0 ? '−' : '') + (a >= 100 ? fmt(a) : a.toFixed(1)) + '%'; };
+const JO = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), Math.abs(v) < 10 ? 1 : 0);
+const TH = Object.fromEntries(F.themes.map(t => [t.n, t]));
+const stockTheme = {}; F.themes.forEach(t => t.s.forEach(s => { (stockTheme[s] ||= []).push(t.n); }));
+let fSel = [...F.themes].sort((a,b) => b.r3 - a.r3)[0].n, fSort = ['r3', -1], flowDrawn = false;
+
+function renderFlowHead(){
+  const up = F.themes.filter(t => t.r3 > 0).sort((a,b) => b.r3 - a.r3), beat = F.themes.filter(t => t.r3 > F.k3);
+  $('fHead').textContent = `코스피 3개월 ${P(F.k3)}, 시총이 늘어난 테마는 ${F.themes.length}개 중 ${up.length}개` + (up.length ? `, ${up.slice(0,3).map(t=>t.n).join('·')}가 앞장` : '');
+  const big = [...F.themes].sort((a,b) => b.dcap - a.dcap)[0], worstCap = [...F.themes].sort((a,b) => a.dcap - b.dcap)[0];
+  const reb = [...F.themes].sort((a,b) => b.r4 - a.r4).slice(0,3);
+  $('fLede').innerHTML = `코스피는 ${F.weeks[0]} 주 ${fmt(F.kospi0)}에서 ${fmt(F.kospiNow)}로 <b class="${cls(F.k3)}">${P(F.k3)}</b>. 시총이 가장 많이 늘어난 테마는 ${esc(big.n)}(<b class="${cls(big.dcap)}">${JO(big.dcap)}조원</b>), 가장 많이 줄어든 테마는 ${esc(worstCap.n)}(<b class="${cls(worstCap.dcap)}">${JO(worstCap.dcap)}조원</b>)입니다. 최근 4주는 코스피가 <b class="${cls(F.k4)}">${P(F.k4)}</b>였고 ${reb.map(x => esc(x.n)).join('·')}가 가장 강했습니다.`;
+  $('fTop').textContent = `${F.weeks[0]} 주 ~ ${F.asof} · 테마 대표 ${Object.keys(F.stocks).length}종목 주간 종가·거래대금 · 한국투자증권(KIS)`;
+  $('fMethod').textContent = `테마 문서의 ${F.themes.length}개 테마마다 대표 종목 2~3개(총 ${Object.keys(F.stocks).length}종목)를 골라 ${F.weeks[0]} 주부터 이번 주까지 ${F.weeks.length}주의 주간 종가와 거래대금을 받았습니다. 이번 주 값은 ${F.asof} 기준입니다.`;
+  const kp = [
+    ['코스피 3개월', P(F.k3), cls(F.k3)],
+    ['코스피 최근 4주', P(F.k4), cls(F.k4)],
+    ['시총이 늘어난 테마', `${up.length} / ${F.themes.length}`, ''],
+    ['코스피보다 강한 테마', `${beat.length} / ${F.themes.length}`, ''],
+    ...(up.length ? [['3개월 최고: ' + up[0].n, PX(up[0].r3), 'up']] : [['3개월 최고: ' + [...F.themes].sort((a,b)=>b.r3-a.r3)[0].n, PX([...F.themes].sort((a,b)=>b.r3-a.r3)[0].r3), cls([...F.themes].sort((a,b)=>b.r3-a.r3)[0].r3)]]),
+    ['시총 증가액 1위: ' + big.n, JO(big.dcap) + '조', cls(big.dcap)]
+  ];
+  $('fKpis').innerHTML = kp.map(([l,v,c]) => `<div class="kpi"><span>${esc(l)}</span><b class="${c}">${esc(v)}</b></div>`).join('');
+  const by = k => [...F.themes].sort((a,b) => b[k] - a[k]);
+  const hot = F.themes.filter(x => x.r3 > F.k3 && x.tv > 0).sort((a,b) => (b.r3 - a.r3)).slice(0,4);
+  const def = by('r3').filter(x => !hot.includes(x)).slice(0,4);
+  const r4 = by('r4').slice(0,4), cold = by('r3').reverse().slice(0,4);
+  const lst = (a, k, f) => a.map(x => `${esc(x.n)}(${f(x[k])})`).join(', ');
+  const topStock = th => { const s = th.s.map(n => [n, F.stocks[n]]).filter(x => x[1]).sort((a,b) => b[1].r3 - a[1].r3)[0]; return s ? `${esc(s[0])} ${PX(s[1].r3)}` : ''; };
+  const R = [
+    ['hot', '수익률과 거래대금이 함께 늘어난 테마', hot.length ? `${lst(hot,'r3',PX)}. 코스피보다 강하면서 거래대금도 늘어 돈이 들어온 신호가 겹친 곳입니다. 대표 종목: ${hot.map(topStock).filter(Boolean).join(', ')}.` : '이번 기간에는 코스피보다 강하면서 거래대금까지 늘어난 테마가 없습니다.'],
+    ['', '3개월 수익률 상위(그 밖)', `${lst(def,'r3',PX)}.`],
+    ['', `최근 4주 강세 (코스피 ${P(F.k4)})`, `${lst(r4,'r4',P)}. 3개월로는 ${r4.map(x => `${esc(x.n)} ${P(x.r3)}`).join(', ')}입니다.`],
+    ['neg', '3개월 수익률 하위', `${lst(cold,'r3',P)}. 시총 감소: ${cold.map(x => `${esc(x.n)} ${JO(x.dcap)}조`).join(', ')}.`]
+  ];
+  $('reads').innerHTML = R.map(([c,h,p]) => `<div class="${c}"><b>${esc(h)}</b><p>${p}</p></div>`).join('');
+}
+
+function drawScatter(){
+  const svg = $('scatter'), W = svg.clientWidth || 700, H = svg.clientHeight || 460;
+  const pad = {l:58, r:18, t:18, b:44};
+  const lx = v => Math.log(1+v), xs = F.themes.map(t => lx(t.r3)), ys = F.themes.map(t => lx(t.tv));
+  const x0 = Math.min(...xs, lx(F.k3)) - .06, x1 = Math.max(...xs) + .12, y0 = Math.min(...ys) - .12, y1 = Math.max(...ys) + .15;
+  const X = v => pad.l + (lx(v)-x0)/(x1-x0)*(W-pad.l-pad.r), Y = v => pad.t + (y1-lx(v))/(y1-y0)*(H-pad.t-pad.b);
+  const mut = css('--mut'), line = css('--line'), ink = css('--ink');
+  let o = '';
+  (W < 600 ? [-.25,0,.5,1,3] : [-.5,-.25,0,.5,1,2,3]).filter(v => lx(v) >= x0 && lx(v) <= x1).forEach(v => o += `<line x1="${X(v)}" x2="${X(v)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${line}"/><text x="${X(v)}" y="${H-pad.b+16}" text-anchor="middle" font-size="12" fill="${mut}">${v>0?'+':''}${Math.round(v*100)}%</text>`);
+  [-.5,0,1,3,7,13].filter(v => lx(v) >= y0 && lx(v) <= y1).forEach(v => o += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${mut}">${v>0?'+':''}${fmt(v*100)}%</text>`);
+  o += `<line x1="${X(0)}" x2="${X(0)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${mut}" stroke-width="1.5"/><line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width="1.5"/>`;
+  o += `<line x1="${X(F.k3)}" x2="${X(F.k3)}" y1="${pad.t}" y2="${H-pad.b}" stroke="${ink}" stroke-dasharray="4 4"/><text x="${X(F.k3)+5}" y="${pad.t+12}" font-size="12" font-weight="600" fill="${ink}">코스피 ${P(F.k3)}</text>`;
+  o += `<text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="12" fill="${mut}">3개월 수익률 →</text><text x="${pad.l}" y="${pad.t-4}" font-size="12" fill="${mut}">↑ 거래대금 증가율</text>`;
+  const rad = c => Math.max(5, Math.min(30, Math.sqrt(c)*1.1));
+  const order = [...F.themes].sort((a,b) => b.cap - a.cap);
+  const labelSet = new Set([...F.themes].filter(t => t.r3 > 0 || t.r3 < -.37 || t.n === fSel || t.cap > 150 || t.tv > .9).map(t => t.n));
+  order.forEach(t => {
+    const x = X(t.r3), y = Y(t.tv), r = rad(t.cap), col = t.r3 > 0 ? css('--up') : t.r3 > F.k3 ? css('--teal') : css('--dn'), sel = t.n === fSel;
+    o += `<g class="dot" data-n="${esc(t.n)}" tabindex="0" role="button" aria-label="${esc(t.n)} 3개월 ${P(t.r3)}, 거래대금 ${PX(t.tv)}" style="cursor:pointer"><title>${esc(t.n)} · 3개월 ${P(t.r3)} · 거래대금 ${PX(t.tv)} · 시총 ${JO(t.dcap)}조</title><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" fill-opacity="${sel?.9:.45}" stroke="${sel?ink:col}" stroke-width="${sel?2.5:1}"/></g>`;
+  });
+  const placed = [], pri = [...F.themes].filter(t => labelSet.has(t.n)).sort((a,b) => (b.n===fSel) - (a.n===fSel) || Math.abs(Math.log(1+b.r3)) + b.cap/2000 - Math.abs(Math.log(1+a.r3)) - a.cap/2000);
+  pri.forEach(t => { const x = X(t.r3), y = Y(t.tv), r = rad(t.cap), w = t.n.length*12 + 4;
+    const tryPos = [[x+r+4, 'start'], [x-r-4, 'end']];
+    for (const [px, ta] of tryPos) { const bx0 = ta==='start' ? px : px - w, box = [bx0, y-10, bx0+w, y+6];
+      if (box[0] < pad.l || box[2] > W-2) continue;
+      if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
+      placed.push(box);
+      o += `<text x="${px}" y="${y+4}" text-anchor="${ta}" font-size="12.5" font-weight="${t.n===fSel?800:600}" fill="${ink}" pointer-events="none" paint-order="stroke" stroke="${css('--bg')}" stroke-width="3">${esc(t.n)}</text>`; break; } });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = o;
+}
+
+function spark(idx, w=90, h=24){
+  const lo = Math.min(...idx, ...F.kospi), hi = Math.max(...idx, ...F.kospi);
+  const pts = a => a.map((v,i) => `${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-lo)/(hi-lo||1)*(h-4)).toFixed(1)}`).join(' ');
+  const c = idx[idx.length-1] >= 100 ? css('--up') : css('--dn');
+  return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts(F.kospi)}" fill="none" stroke="${css('--mut')}" stroke-width="1" stroke-dasharray="2 2"/><polyline points="${pts(idx)}" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;
+}
+
+const COLS = [['n','테마'],['r3','3개월'],['ex','코스피 대비'],['r4','최근 4주'],['tv','거래대금 증가'],['sh','거래 비중'],['dcap','시총 증감(조)'],['sp','14주 추이']];
+function renderFlowTable(){
+  $('fth').innerHTML = COLS.map(([k,l]) => k === 'sp' ? `<th>${l}</th>` : `<th class="${k==='n'?'':'n'}"><button data-k="${k}" aria-pressed="${fSort[0]===k}">${l}${fSort[0]===k ? (fSort[1]<0?' ▼':' ▲') : ''}</button></th>`).join('');
+  const val = (t,k) => k === 'ex' ? t.r3 - F.k3 : k === 'sh' ? t.shL - t.shE : t[k];
+  const rows = [...F.themes].sort((a,b) => fSort[0] === 'n' ? fSort[1]*a.n.localeCompare(b.n,'ko') : fSort[1]*(val(a,fSort[0]) - val(b,fSort[0])));
+  const lo = Math.log(.5), hi = Math.log(4), bx = v => (Math.log(1+Math.max(-.5,Math.min(3,v))) - lo)/(hi-lo)*100;
+  $('ftbody').innerHTML = rows.map(t => {
+    const z = bx(0), b = bx(t.r3), col = t.r3 > 0 ? 'var(--up)' : t.r3 > F.k3 ? 'var(--teal)' : 'var(--dn)';
+    return `<tr class="${t.n===fSel?'sel':''}"><td><button data-n="${esc(t.n)}">${esc(t.n)}</button><small>${esc(t.g)} · ${esc(t.s.join(', '))}</small></td>
+    <td class="n"><span class="rb" style="--k:${bx(F.k3)}"><i style="left:${Math.min(z,b)}%;width:${Math.abs(b-z)}%;background:${col}"></i></span> <b class="${cls(t.r3)}">${PX(t.r3)}</b></td>
+    <td class="n ${cls(t.r3-F.k3)}">${(t.r3-F.k3)>0?'+':'−'}${Math.abs((t.r3-F.k3)*100).toFixed(1)}%p</td>
+    <td class="n ${cls(t.r4)}">${P(t.r4)}</td><td class="n ${cls(t.tv)}">${PX(t.tv)}</td>
+    <td class="n">${(t.shE*100).toFixed(1)}→${(t.shL*100).toFixed(1)}%</td><td class="n ${cls(t.dcap)}">${JO(t.dcap)}</td><td>${spark(t.idx)}</td></tr>`; }).join('');
+}
+
+function drawDetail(){
+  const t = TH[fSel]; if (!t) return;
+  $('dTitle').textContent = `${t.n}: 3개월 ${PX(t.r3)}, 코스피보다 ${Math.abs((t.r3-F.k3)*100).toFixed(1)}%포인트 ${t.r3 >= F.k3 ? '강했습니다' : '약했습니다'}`;
+  $('dSub').textContent = `${F.weeks[0]} 주를 100으로 놓은 주간 추이. 굵은 선은 테마(시총 가중), 점선은 코스피, 가는 선은 대표 종목입니다. 시총 ${JO(t.dcap)}조원, 거래대금 ${PX(t.tv)}. 산점도의 원이나 표의 테마 이름을 누르면 바뀝니다.`;
+  const svg = $('detailChart'), W = svg.clientWidth || 600, H = svg.clientHeight || 300, pad = {l:44, r:110, t:14, b:26};
+  const series = t.s.map(n => [n, F.stocks[n].idx]);
+  const all = [...t.idx, ...F.kospi, ...series.flatMap(s => s[1])];
+  let lo = Math.min(...all), hi = Math.max(...all); const sp = hi-lo; lo -= sp*.06; hi += sp*.06;
+  const n = F.weeks.length, X = i => pad.l + i/(n-1)*(W-pad.l-pad.r), Y = v => pad.t + (hi-v)/(hi-lo)*(H-pad.t-pad.b);
+  const line = css('--line'), mut = css('--mut'), ink = css('--ink');
+  const step = [10,20,25,50,100,200].find(s => (hi-lo)/s <= 6) || 500;
+  let o = '';
+  for (let v = Math.ceil(lo/step)*step; v <= hi; v += step) o += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===100?mut:line}"/><text x="${pad.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${mut}">${v}</text>`;
+  F.weeks.forEach((w,i) => { if (i % Math.ceil(n/ Math.max(3, Math.floor(W/80))) === 0 || i === n-1) o += `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="${mut}">${w}</text>`; });
+  const path = a => a.map((v,i) => (i?'L':'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const labels = [];
+  series.forEach(([nm, a]) => { o += `<path d="${path(a)}" fill="none" stroke="${mut}" stroke-width="1.2" opacity=".8"/>`; labels.push([a[n-1], nm, mut, 400]); });
+  o += `<path d="${path(F.kospi)}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-dasharray="5 4"/>`; labels.push([F.kospi[n-1], '코스피', ink, 600]);
+  const tc = t.r3 > 0 ? css('--up') : t.r3 > F.k3 ? css('--teal') : css('--dn');
+  o += `<path d="${path(t.idx)}" fill="none" stroke="${tc}" stroke-width="3" stroke-linejoin="round"/>`; labels.push([t.idx[n-1], t.n, tc, 800]);
+  labels.sort((a,b) => b[0]-a[0]); let lastY = -1e9;
+  labels.forEach(([v, nm, c, wgt]) => { let y = Math.max(Y(v)+4, lastY + 15); lastY = y; o += `<text x="${W-pad.r+6}" y="${y}" font-size="12.5" font-weight="${wgt}" fill="${c}">${esc(nm)} ${Math.round(v)}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = o;
+  $('dStocks').innerHTML = t.s.map(nm => { const s = F.stocks[nm]; return `<tr><td>${esc(nm)}</td><td class="n ${cls(s.r3)}">${PX(s.r3)}</td><td class="n ${cls(s.r4)}">${P(s.r4)}</td><td class="n ${cls(s.tv)}">${PX(s.tv)}</td><td class="n">${fmt(s.cap, s.cap < 10 ? 1 : 0)}</td></tr>`; }).join('');
+}
+
+function renderStocksLists(){
+  const arr = Object.entries(F.stocks).map(([n,s]) => ({n, ...s, th: (stockTheme[n]||[]).join(', ')}));
+  const row = (s, a, b) => `<tr><td>${esc(s.n)}</td><td style="font-size:13px;color:var(--mut)">${esc(s.th)}</td><td class="n ${cls(s[a])}"><b>${PX(s[a])}</b></td><td class="n ${cls(s[b])}">${PX(s[b])}</td></tr>`;
+  $('sR3').innerHTML = [...arr].sort((x,y) => y.r3 - x.r3).slice(0,12).map(s => row(s,'r3','tv')).join('');
+  $('sTV').innerHTML = [...arr].sort((x,y) => y.tv - x.tv).slice(0,12).map(s => row(s,'tv','r3')).join('');
+}
+
+function selectTheme(n, scroll){ fSel = n; drawScatter(); renderFlowTable(); drawDetail(); if (scroll) $('detailSec').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'}); }
+function renderFlow(){ renderFlowHead(); drawScatter(); renderFlowTable(); drawDetail(); renderStocksLists(); flowDrawn = true; }
+$('scatter').addEventListener('click', e => { const g = e.target.closest('.dot'); if (g) selectTheme(g.dataset.n, true); });
+$('scatter').addEventListener('keydown', e => { const g = e.target.closest('.dot'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectTheme(g.dataset.n, true); } });
+$('fth').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; fSort = [k, fSort[0] === k ? -fSort[1] : (k === 'n' ? 1 : -1)]; renderFlowTable(); });
+$('ftbody').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) selectTheme(b.dataset.n, true); });
+
+function showTab(name){
+  const flow = name === 'flow';
+  $('pToday').hidden = flow; $('pFlow').hidden = !flow;
+  $('tabToday').setAttribute('aria-selected', String(!flow)); $('tabFlow').setAttribute('aria-selected', String(flow));
+  if (flow) renderFlow(); else { drawChart(); drawTree(); }
+}
+$('tabToday').addEventListener('click', () => { history.replaceState(null, '', '#today'); showTab('today'); });
+$('tabFlow').addEventListener('click', () => { history.replaceState(null, '', '#flow'); showTab('flow'); });
+window.addEventListener('hashchange', () => showTab(location.hash === '#flow' ? 'flow' : 'today'));
+new ResizeObserver(() => { if (!$('pFlow').hidden) { drawScatter(); drawDetail(); } }).observe($('pFlow'));
+const reFlow = () => { if (!$('pFlow').hidden) renderFlow(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reFlow);
+new MutationObserver(reFlow).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+if (location.hash === '#flow') showTab('flow');
+
+}
+</script>
+</body>
+</html>
