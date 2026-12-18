@@ -406,6 +406,13 @@ def update(kis):
                   "asof": NOW.strftime("%Y-%m-%d %H:%M")})
     step("3개월 자금 흐름", s_flow)
 
+    def s_wx():
+        j = requests.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
+            "latitude": 37.5665, "longitude": 126.978, "current": "temperature_2m,weather_code,is_day",
+            "timezone": "Asia/Seoul"}).json()["current"]
+        S["wx"] = {"code": j["weather_code"], "is_day": j["is_day"], "temp": j["temperature_2m"]}
+    step("서울 날씨", s_wx)
+
     # 이번 주 주봉 마지막 값은 현재가로
     if D["weekly"] and S["idx"]["KOSPI"].get("price"):
         D["weekly"][-1][1] = S["idx"]["KOSPI"]["price"]
