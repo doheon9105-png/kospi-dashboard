@@ -595,6 +595,10 @@ const reFlow = () => { if (!$('pFlow').hidden) renderFlow(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reFlow);
 new MutationObserver(reFlow).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 if (location.hash === '#flow') showTab('flow');
+if (document.documentElement.classList.contains('embed') && parent !== window) {
+  const sendH = () => parent.postMessage({kospiDashHeight: document.documentElement.scrollHeight}, '*');
+  new ResizeObserver(sendH).observe(document.body); addEventListener('load', sendH); sendH();
+}
 
 }
 </script>
