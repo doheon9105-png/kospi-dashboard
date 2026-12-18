@@ -21,12 +21,17 @@ GitHub Pages로 보여 줍니다. 티스토리 홈 화면에는 iframe으로 붙
 관리 → 꾸미기 → 스킨 편집 → html 편집에서 홈 화면에 보일 위치(예: `<s_cover_group>` 위나 본문 영역 맨 위)에 넣습니다.
 
 ```html
-<div style="max-width:1240px;margin:0 auto 24px">
-  <iframe src="https://doheon9105-png.github.io/kospi-dashboard/?embed"
-          style="width:100%;height:2600px;border:0" loading="lazy"
-          title="코스피 시장 대시보드"></iframe>
-</div>
+<!-- KOSPI 대시보드 -->
+<section class="kospi-dash" style="max-width:1200px;margin:0 auto 32px;padding:0 16px">
+  <iframe id="kospiDash" src="https://doheon9105-png.github.io/kospi-dashboard/?embed" title="코스피 시장 대시보드"
+          loading="lazy" style="width:100%;height:3800px;border:0;display:block;border-radius:12px"></iframe>
+  <script>window.addEventListener('message',function(e){if(e.origin==='https://doheon9105-png.github.io'&&e.data&&e.data.kospiDashHeight){document.getElementById('kospiDash').style.height=e.data.kospiDashHeight+'px';}});</script>
+</section>
+<!-- /KOSPI 대시보드 -->
 ```
+
+현재 블로그(assetcraft-1.tistory.com) 스킨에는 `<s_cover_group>` 바로 안쪽에 들어가 있어 홈 화면에서만 보입니다.
+대시보드가 자기 높이를 알려 주므로 iframe 높이는 내용에 맞게 자동으로 바뀝니다. 빼려면 스킨 html에서 위 블록을 지우면 됩니다.
 
 홈 화면에서만 보이게 하려면 스킨의 홈 전용 치환자(스킨마다 다름, 예: `<s_index_article_rep>` 바깥의 커버 영역) 안에 넣거나,
 공지/고정 글을 HTML 모드로 쓰고 같은 iframe을 넣어도 됩니다.
