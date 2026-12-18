@@ -12,6 +12,8 @@ import os
 import sys
 import time
 import datetime as dt
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -24,7 +26,7 @@ NOW = dt.datetime.now(KST)
 TODAY = NOW.strftime("%Y%m%d")
 WARN = []
 START = time.time()
-DEADLINE = 9 * 60  # 초. 이 시간이 지나면 받기를 멈추고 받은 데이터로 페이지를 만든다
+DEADLINE = 12 * 60  # 초. 이 시간이 지나면 받기를 멈추고 받은 데이터로 페이지를 만든다
 FAILS = {"streak": 0}
 
 
@@ -59,6 +61,7 @@ class KIS:
             raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         self.token = r.json()["access_token"]
         self.last = 0.0
+        self.lock = threading.Lock()
 
     def get(self, path, tr_id, params, tries=3):
         if time.time() - START > DEADLINE:
@@ -75,10 +78,11 @@ class KIS:
 
     def _get(self, path, tr_id, params, tries):
         for i in range(tries):
-            wait = 0.12 - (time.time() - self.last)
-            if wait > 0:
-                time.sleep(wait)
-            self.last = time.time()
+            with self.lock:  # 초당 약 12건으로 제한 (실전 계좌 한도 20건)
+                wait = 0.08 - (time.time() - self.last)
+                if wait > 0:
+                    time.sleep(wait)
+                self.last = time.time()
             try:
                 r = self.s.get(BASE + path, params=params, timeout=(5, 10), headers={
                     "content-type": "application/json; charset=utf-8",
@@ -197,6 +201,23 @@ def update(kis):
             quotes[code] = kis.quote(code)
         return quotes[code]
 
+    def prefetch(fn, keys):
+        """여러 건을 동시에 요청한다(응답 지연을 겹치게). 실패한 건은 결과에서 빠진다."""
+        out = {}
+
+        def one(k):
+            try:
+                return k, fn(k)
+            except Exception as e:
+                return k, e
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for k, v in ex.map(one, keys):
+                if isinstance(v, Exception):
+                    warn(f"{k}: {v}")
+                else:
+                    out[k] = v
+        return out
+
     def s_idx():
         for name, code in (("KOSPI", "0001"), ("KOSDAQ", "1001"), ("KOSPI200", "2001")):
             S["idx"][name] = kis.index_price(code)
@@ -232,8 +253,8 @@ def update(kis):
     step("업종", s_sectors)
 
     def s_rank():
-        g = kis.fluctuation("0")[:10]
-        lo = kis.fluctuation("1")[:10]
+        g = sorted(kis.fluctuation("0"), key=lambda r: -r[2])[:10]
+        lo = sorted(kis.fluctuation("1"), key=lambda r: r[2])[:10]
         if g:
             S["gain"] = g
         if lo:
@@ -257,6 +278,13 @@ def update(kis):
         if r:
             S["news"] = r
     step("뉴스", s_news)
+
+    def s_prefetch():
+        codes = set(U["codes"][n] for t in U["themes"] for n in t["s"])
+        codes |= set(c for c, _, _ in U["mapStocks"])
+        codes |= set(U["codes"][n] for t in U["flowThemes"] for n in t["s"])
+        quotes.update(prefetch(kis.quote, sorted(c for c in codes if c not in quotes)))
+    step("종목 시세 일괄", s_prefetch)
 
     def s_themes():
         out = []
@@ -304,16 +332,14 @@ def update(kis):
 
     def s_flow():
         start = (NOW - dt.timedelta(days=105)).strftime("%Y%m%d")
+        names = sorted(set(n for t in U["flowThemes"] for n in t["s"]))
+        got = prefetch(lambda n: kis.stock_weekly(U["codes"][n], start), names)
         hist = {}
-        for t in U["flowThemes"]:
-            for n in t["s"]:
-                if n in hist:
-                    continue
-                rows = kis.stock_weekly(U["codes"][n], start)
-                if len(rows) >= 14:
-                    hist[n] = rows[-14:]
-                else:
-                    warn(f"주간 이력 부족 {n} {len(rows)}")
+        for n, rows in got.items():
+            if len(rows) >= 14:
+                hist[n] = rows[-14:]
+            else:
+                warn(f"주간 이력 부족 {n} {len(rows)}")
         if not hist:
             raise RuntimeError("주간 이력 없음")
         dates = max(hist.values(), key=len)
