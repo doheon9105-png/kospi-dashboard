@@ -63,7 +63,7 @@ class KIS:
         self.last = 0.0
         self.lock = threading.Lock()
 
-    def get(self, path, tr_id, params, tries=3):
+    def get(self, path, tr_id, params, tries=5):
         if time.time() - START > DEADLINE:
             raise TimeoutError("시간 초과로 건너뜀")
         if FAILS["streak"] >= 15:
@@ -78,8 +78,8 @@ class KIS:
 
     def _get(self, path, tr_id, params, tries):
         for i in range(tries):
-            with self.lock:  # 초당 약 12건으로 제한 (실전 계좌 한도 20건)
-                wait = 0.08 - (time.time() - self.last)
+            with self.lock:  # 초당 약 5건으로 제한 (신규 앱키는 한도가 더 낮다)
+                wait = 0.2 - (time.time() - self.last)
                 if wait > 0:
                     time.sleep(wait)
                 self.last = time.time()
@@ -210,12 +210,20 @@ def update(kis):
                 return k, fn(k)
             except Exception as e:
                 return k, e
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        with ThreadPoolExecutor(max_workers=4) as ex:
             for k, v in ex.map(one, keys):
-                if isinstance(v, Exception):
-                    warn(f"{k}: {v}")
-                else:
+                if not isinstance(v, Exception):
                     out[k] = v
+        # 실패한 건은 천천히 한 번 더
+        for k in keys:
+            if k in out:
+                continue
+            time.sleep(0.5)
+            k2, v = one(k)
+            if isinstance(v, Exception):
+                warn(f"{k}: {v}")
+            else:
+                out[k] = v
         return out
 
     def s_idx():
