@@ -1,22 +1,11 @@
 {
- "time": "2026-12-18 11:24",
- "seconds": 177,
+ "time": "2026-12-18 22:47",
+ "seconds": 5,
  "has_key": true,
  "steps": {
-  "토큰": "ok",
-  "지수": "ok",
-  "일봉": "ok",
-  "주봉": "ok",
-  "업종": "ok",
-  "등락률 순위": "ok",
-  "거래대금 순위": "ok",
-  "시총 순위": "ok",
-  "뉴스": "ok",
-  "종목 시세 일괄": "ok",
-  "테마": "ok",
-  "시총 지도": "ok",
-  "3개월 자금 흐름": "ok",
-  "서울 날씨": "ok"
+  "토큰": "실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f62be905a60>, 'Connection to openapi.koreainvestment.com timed out. (connect time"
  },
- "warnings": []
+ "warnings": [
+  "토큰 발급 실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f62be905a60>, 'Connection to openapi.koreainvestment.com timed out. (connect timeout=5)'))"
+ ]
 }
