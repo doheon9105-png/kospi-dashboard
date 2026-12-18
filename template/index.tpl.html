@@ -11,7 +11,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff3ef,#2a1f1b);--ink:light-dark(#1a1817,#f6ece8);--mut:light-dark(#6b5f5a,#b9aaa4);--line:light-dark(#efc4b8,#45352f);--teal:light-dark(#0d7680,#4fc3cc);--cla:light-dark(#990f3d,#ff7aa2);--up:light-dark(#c8102e,#ff5a6e);--dn:light-dark(#1d5fb4,#5d9bff);--flat:light-dark(#f2cfc5,#3a2d29)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "Libre Franklin","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 a{color:var(--teal)}
 .w{max-width:1240px;margin:0 auto;padding:0 20px}
 header{padding:28px 0 18px;border-bottom:2px solid var(--ink)}
@@ -109,14 +110,18 @@ footer{padding:24px 0 40px;font-size:13.5px;color:var(--mut)}
 html.embed .tabbar,html.embed .xfull,html.embed footer{display:none}
 html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px)}
 .embedlink{display:none}html.embed .embedlink{display:block;padding:18px 0 28px;font-size:16px;font-weight:700}
+#wx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#wxBadge{font-weight:600;color:var(--ink)}
+.tabbar{background:color-mix(in srgb,var(--bg) 90%,transparent)}
 </style>
 </head>
 <body>
 <script>if (/[?&]embed/.test(location.search)) document.documentElement.classList.add("embed");</script>
+<canvas id="wx" aria-hidden="true"></canvas>
 <nav class="w tabbar" role="tablist" aria-label="대시보드 보기"><button id="tabToday" role="tab" aria-selected="true">오늘 시장</button><button id="tabFlow" role="tab" aria-selected="false">3개월 자금 흐름</button></nav>
 <div id="pToday">
 <header class="w">
-  <div class="top"><span id="asof"></span><span><button id="refresh" hidden>지금 시세로 다시 받기</button> <span id="status" aria-live="polite"></span></span></div>
+  <div class="top"><span><span id="asof"></span> <span id="wxBadge"></span></span><span><button id="refresh" hidden>지금 시세로 다시 받기</button> <span id="status" aria-live="polite"></span></span></div>
   <h1 id="headline">코스피 4,985, 6월 고점에서 47% 내려와 5,000선을 두고 공방</h1>
   <p class="lede" id="lede"></p>
   <div class="kpis" id="kpis"></div>
@@ -600,6 +605,98 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   new ResizeObserver(sendH).observe(document.body); addEventListener('load', sendH); sendH();
 }
 
+/* 배경: 서울의 그날 날씨 애니메이션 (Open-Meteo, 실패하면 갱신 때 저장한 값) */
+(function(){
+  const cv = document.getElementById('wx'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const KIND = c => c === 0 || c === 1 ? 'clear' : c === 2 ? 'partly' : c === 3 ? 'cloudy' : (c === 45 || c === 48) ? 'fog' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : 'partly';
+  const LABEL = {clear:'맑음', partly:'구름 조금', cloudy:'흐림', fog:'안개', rain:'비', snow:'눈', storm:'뇌우'};
+  let W = 0, H = 0, SC = 1, kind = null, day = true, parts = [], clouds = [], flash = 0, t0 = performance.now(), raf = 0, last = 0, onScreen = true, dark = false;
+  const FPS = 30, still = reduce || /[?&]wx=off/.test(location.search);
+  const mq = matchMedia('(prefers-color-scheme: dark)'); const readDark = () => { dark = isDark(); }; readDark();
+  mq.addEventListener && mq.addEventListener('change', readDark); new MutationObserver(readDark).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  function size(){
+    const r = document.documentElement;
+    W = innerWidth; H = innerHeight;
+    SC = Math.min(devicePixelRatio || 1, H > 2000 ? 0.5 : 1);
+    cv.width = Math.round(W * SC); cv.height = Math.round(H * SC);
+    ctx.setTransform(SC, 0, 0, SC, 0, 0); seed();
+  }
+  function seed(){
+    const area = W * H / 1e6;
+    parts = []; clouds = [];
+    const n = kind === 'rain' ? 160 : kind === 'storm' ? 220 : kind === 'snow' ? 140 : (kind === 'clear' && !day) ? 120 : 0;
+    for (let i = 0; i < Math.min(400, Math.round(n * area)); i++) parts.push({x: Math.random()*W, y: Math.random()*H, z: .4 + Math.random()*.6, p: Math.random()*6.28});
+    const nc = kind === 'cloudy' || kind === 'storm' || kind === 'rain' ? 7 : kind === 'partly' ? 4 : kind === 'fog' ? 0 : 0;
+    for (let i = 0; i < Math.round(nc * Math.max(1, W/1200) * Math.max(1, Math.min(3, H/900))); i++) clouds.push({x: Math.random()*W, y: Math.random()*H, s: 80 + Math.random()*140, v: 6 + Math.random()*10});
+  }
+  function cloud(x, y, s, col){
+    ctx.fillStyle = col; ctx.beginPath();
+    [[0,0,1],[.6,-.25,.8],[1.15,.05,.75],[-.55,.1,.7],[.35,.25,.85]].forEach(([dx,dy,r]) => { ctx.moveTo(x+dx*s+r*s*.6, y+dy*s); ctx.arc(x+dx*s, y+dy*s, r*s*.6, 0, 6.29); });
+    ctx.fill();
+  }
+  function loop(now){
+    raf = 0; if (still || !onScreen || document.hidden) return;
+    raf = requestAnimationFrame(loop);
+    if (now - last < 1000/FPS - 2) return; last = now; frame(now);
+  }
+  function frame(now){
+    const dt = Math.min(.05, (now - t0)/1000); t0 = now; const tt = now/1000;
+    ctx.clearRect(0, 0, W, H);
+    const TINT = {clear: day ? '255,170,80' : '30,40,90', partly: '150,170,200', cloudy: '110,110,125', fog: '200,200,210', rain: '60,90,140', snow: '170,200,235', storm: '50,50,80'}[kind];
+    if (TINT){ const g = ctx.createLinearGradient(0, 0, 0, Math.min(H, 1400)); const a = dark ? .16 : (kind === 'clear' && day ? .10 : .16);
+      g.addColorStop(0, `rgba(${TINT},${a})`); g.addColorStop(1, `rgba(${TINT},0)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.min(H, 1400)); }
+    if (kind === 'clear' && day){
+      const g = ctx.createRadialGradient(W*.86, 70, 10, W*.86, 70, Math.max(W,H)*.55);
+      const a = .22 + .05*Math.sin(tt*.6);
+      g.addColorStop(0, `rgba(255,190,90,${dark ? a*.6 : a})`); g.addColorStop(.35, `rgba(255,200,120,${(dark ? a*.6 : a)*.35})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(W*.86, 70); ctx.rotate(tt*.05); ctx.strokeStyle = `rgba(255,170,60,${dark?.12:.18})`; ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++){ ctx.rotate(Math.PI/6); ctx.beginPath(); ctx.moveTo(60,0); ctx.lineTo(110 + 10*Math.sin(tt+i),0); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (kind === 'clear' && !day){
+      parts.forEach(p => { const a = (.25 + .35*Math.abs(Math.sin(tt*.8 + p.p))) * p.z; ctx.fillStyle = dark ? `rgba(255,255,235,${a})` : `rgba(70,70,140,${a*.8})`; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1*p.z + .4, 0, 6.29); ctx.fill(); });
+    }
+    if (clouds.length){
+      const col = dark ? 'rgba(220,210,205,.06)' : (kind === 'partly' ? 'rgba(255,255,255,.45)' : 'rgba(120,110,110,.10)');
+      clouds.forEach(c => { c.x += c.v*dt; if (c.x - c.s*2 > W) c.x = -c.s*2; cloud(c.x, c.y, c.s, col); });
+    }
+    if (kind === 'fog'){
+      for (let i = 0; i < 4; i++){ const y = (H*(i+.5)/4) + 30*Math.sin(tt*.2 + i); const g = ctx.createLinearGradient(0, y-120, 0, y+120);
+        const c = dark ? '200,200,210' : '255,255,255'; g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(.5, `rgba(${c},${dark?.06:.28})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(0, y-120, W, 240); }
+    }
+    if (kind === 'rain' || kind === 'storm'){
+      ctx.strokeStyle = dark ? 'rgba(150,190,255,.32)' : 'rgba(29,95,180,.30)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      parts.forEach(p => { p.y += (520 + 380*p.z)*dt; p.x -= 60*dt; if (p.y > H) { p.y = -20; p.x = Math.random()*(W+100); } ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 4*p.z, p.y + 16*p.z); });
+      ctx.stroke();
+      if (kind === 'storm'){ if (flash <= 0 && Math.random() < dt*.12) flash = .5; if (flash > 0){ ctx.fillStyle = `rgba(255,255,255,${flash*(dark?.25:.35)})`; ctx.fillRect(0, 0, W, H); flash -= dt*1.6; } }
+    }
+    if (kind === 'snow'){
+      ctx.fillStyle = dark ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.95)'; ctx.strokeStyle = dark ? 'rgba(0,0,0,0)' : 'rgba(80,110,160,.35)'; ctx.lineWidth = .8;
+      parts.forEach(p => { p.y += (25 + 35*p.z)*dt; p.x += Math.sin(tt*.8 + p.p)*15*dt; if (p.y > H) { p.y = -6; p.x = Math.random()*W; } ctx.beginPath(); ctx.arc(p.x, p.y, 1.4 + 2.4*p.z, 0, 6.29); ctx.fill(); ctx.stroke(); });
+    }
+  }
+  function resume(){ if (!kind || still || raf || !onScreen || document.hidden) return; t0 = performance.now(); raf = requestAnimationFrame(loop); }
+  function start(w){
+    kind = KIND(+w.code); day = !!w.is_day;
+    const b = document.getElementById('wxBadge');
+    if (b) b.textContent = `서울 ${LABEL[kind]}${w.temp != null ? ' ' + Math.round(w.temp) + '°C' : ''}`;
+    cancelAnimationFrame(raf); raf = 0; size(); t0 = performance.now(); frame(t0); resume();
+  }
+  let rz = 0; addEventListener('resize', () => { if (!kind) return; clearTimeout(rz); rz = setTimeout(() => { size(); if (still) frame(performance.now()); }, 200); });
+  document.addEventListener('visibilitychange', resume);
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; resume(); }).observe(document.body);
+  const fallback = (S && S.wx) || null;
+  const test = new URLSearchParams(location.search).get('wx');
+  const TEST = {clear:[0,1], night:[0,0], partly:[2,1], cloudy:[3,1], fog:[45,1], rain:[63,1], snow:[73,1], storm:[95,1]};
+  if (test && TEST[test]) { start({code: TEST[test][0], is_day: TEST[test][1], temp: null}); return; }
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=temperature_2m,weather_code,is_day&timezone=Asia%2FSeoul')
+    .then(r => r.json()).then(j => start({code: j.current.weather_code, is_day: j.current.is_day, temp: j.current.temperature_2m}))
+    .catch(() => { if (fallback) start(fallback); });
+})();
 }
 </script>
 </body>
