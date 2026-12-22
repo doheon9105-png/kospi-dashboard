@@ -1,4 +1,4 @@
-name: heon'sup · heon'sdown 신호 갱신
+name: heon's up · heon's down 신호 갱신
 
 # 종가가 확정된 뒤 계산해 다음 날 아침 7시(한국시간) 전에 올린다.
 # GitHub 예약 실행은 몇 시간씩 늦어질 수 있어 밤사이 여러 번 걸어 둔다. 이미 계산했으면 바로 끝난다.
