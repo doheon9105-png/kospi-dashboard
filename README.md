@@ -5,7 +5,7 @@ GitHub Pages로 보여 줍니다. 티스토리 홈 화면에는 iframe으로 붙
 
 ## 화면
 - **오늘 시장**: 지수 KPI, 1년·100일 차트, 상승·하락 종목 수, 업종 지수, 41개 테마 히트맵, 코스피 업종별 시총 지도, 등락률·거래대금 상위, 뉴스
-- **heon'sup · heon'sdown 신호**: 코스피 종목의 주가·거래대금으로 계산한 상승·하락 신호와 종목별 추이. 75점 이상이 신호
+- **heon's up · heon's down 신호**: 코스피 종목의 주가·거래대금으로 계산한 상승·하락 신호와 종목별 추이. 75점 이상이 신호
 - **3개월 자금 흐름**: 테마 대표 79종목의 14주 주가·거래대금으로 본 테마별 시총 변화
 - **블로그용 축약 화면**: 주소 끝에 `?embed`를 붙이면 탭·표·뉴스·사이트 목록을 빼고 보여 줍니다.
 
@@ -41,7 +41,7 @@ GitHub Pages로 보여 줍니다. 티스토리 홈 화면에는 iframe으로 붙
 | 경로 | 내용 |
 |---|---|
 | `scripts/update.py` | KIS API 호출, 계산, 페이지 생성. 키가 없으면 저장된 값으로 페이지만 생성 |
-| `scripts/heon.py` | heon'sup·heon'sdown 계산. `.github/workflows/heon.yml`이 밤사이 돌려 아침 7시 전에 `docs/heon.json`을 갱신 |
+| `scripts/heon.py` | heon's up·heon's down 계산. `.github/workflows/heon.yml`이 밤사이 돌려 아침 7시 전에 `docs/heon.json`을 갱신 |
 | `config/universe.json` | 테마·종목·종목코드, 시총 지도에 쓰는 종목과 업종 |
 | `state/*.json` | 마지막으로 받은 데이터(매 실행마다 갱신·커밋). 일부 호출이 실패하면 그 부분만 이전 값 유지 |
 | `template/index.tpl.html` | 화면 템플릿 |

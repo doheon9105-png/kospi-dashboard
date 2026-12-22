@@ -173,22 +173,22 @@ html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px
 </section>
 
 <section id="heon">
-  <h2>heon'sup · heon'sdown 신호</h2>
+  <h2>heon's up · heon's down 신호</h2>
   <p class="sub" id="hSub">신호를 불러오는 중입니다.</p>
   <div id="hBody" hidden>
     <div class="hlists">
-      <div><h3 class="up">heon'sup 상승 신호 <span id="hUpN"></span></h3><p>조용히 버티며 거래가 고른 종목</p>
+      <div><h3 class="up">heon's up 상승 신호 <span id="hUpN"></span></h3><p>조용히 버티며 거래가 고른 종목</p>
         <table><thead><tr><th>종목</th><th class="n">종가</th><th class="n">점수</th></tr></thead><tbody id="hUp"></tbody></table><button class="more" id="hUpMore" hidden></button></div>
-      <div><h3 class="dn">heon'sdown 하락 신호 <span id="hDnN"></span></h3><p>크게 출렁이며 급등이나 거래 폭발이 있었던 종목</p>
+      <div><h3 class="dn">heon's down 하락 신호 <span id="hDnN"></span></h3><p>크게 출렁이며 급등이나 거래 폭발이 있었던 종목</p>
         <table><thead><tr><th>종목</th><th class="n">종가</th><th class="n">점수</th></tr></thead><tbody id="hDn"></tbody></table><button class="more" id="hDnMore" hidden></button></div>
     </div>
     <div class="hfind"><label for="hFind">종목별로 보기</label><input id="hFind" list="hNames" placeholder="종목명 또는 코드" autocomplete="off"><datalist id="hNames"></datalist><span id="hMiss" class="sub" style="margin:0" aria-live="polite"></span></div>
-    <div class="hnow"><h3 id="hName"></h3><span>heon'sup <b class="up" id="hU"></b></span><span>heon'sdown <b class="dn" id="hD"></b></span><span id="hState"></span></div>
-    <svg id="hchart" role="img" aria-label="주가와 heon'sup, heon'sdown 추이"></svg>
+    <div class="hnow"><h3 id="hName"></h3><span>heon's up <b class="up" id="hU"></b></span><span>heon's down <b class="dn" id="hD"></b></span><span id="hState"></span></div>
+    <svg id="hchart" role="img" aria-label="주가와 heon's up, heon's down 추이"></svg>
     <div class="hparts" id="hParts"></div>
     <div class="note" style="margin-top:18px"><ul>
       <li>두 지표 모두 0~100점이고 75점 이상이면 신호입니다. 주가와 거래대금만 쓰며 호재·악재는 반영하지 않습니다.</li>
-      <li>2025~2026년 자료로 확인하니 다음 20거래일에 시장 중간보다 더 오른 비율은 heon'sup 신호 57%, heon'sdown 신호 41%였습니다. 10% 넘게 떨어진 비율은 각각 5%, 38%였습니다.</li>
+      <li>2025~2026년 자료로 확인하니 다음 20거래일에 시장 중간보다 더 오른 비율은 heon's up 신호 57%, heon's down 신호 41%였습니다. 10% 넘게 떨어진 비율은 각각 5%, 38%였습니다.</li>
       <li>오를 종목을 맞히기보다 위험한 종목을 피하는 데 알맞습니다. 시장 전체의 방향은 알려 주지 않으며, 투자 권유가 아닙니다.</li>
     </ul></div>
   </div>
@@ -490,7 +490,7 @@ async function refresh(){
   $('refresh').hidden = false; $('refresh').addEventListener('click', refresh);
   $('liveNote').textContent = '"지금 시세로 다시 받기"는 보는 분의 PlayMCP 커넥터로 KIS 시세를 새로 받아 화면 전체를 다시 그립니다. 테마 종목까지 받는 데 1분 남짓 걸립니다.';
 })();
-/* heon'sup · heon'sdown: scripts/heon.py가 만든 heon.json을 그린다 */
+/* heon's up · heon's down: scripts/heon.py가 만든 heon.json을 그린다 */
 (async () => {
   let H;
   try { const r = await fetch('heon.json', {cache: 'no-cache'}); if (!r.ok) throw 0; H = await r.json(); }
@@ -535,7 +535,7 @@ async function refresh(){
     $('hName').textContent = sel.name; $('hU').textContent = fmt(Math.floor(u)); $('hD').textContent = fmt(Math.floor(d));
     $('hState').textContent = u >= L ? '상승 신호' : d >= L ? '하락 신호' : '신호 없음';
     const part = (t, names, got) => `<div><b>${t}</b>${names.map(([a, m], i) => `<span><span>${a}</span><span>${one(got[i])} / ${m}</span></span>`).join('')}</div>`;
-    $('hParts').innerHTML = part("heon'sup 점수 구성", UP, sel.pu) + part("heon'sdown 점수 구성", DN, sel.pd);
+    $('hParts').innerHTML = part("heon's up 점수 구성", UP, sel.pu) + part("heon's down 점수 구성", DN, sel.pd);
     draw();
   }
   const pick = s => { sel = s; $('hMiss').textContent = ''; show(); };

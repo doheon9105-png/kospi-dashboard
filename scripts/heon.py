@@ -1,4 +1,4 @@
-"""heon'sup / heon'sdown 신호 계산.
+"""heon's up / heon's down 신호 계산.
 
 코스피 보통주 전 종목의 일봉을 KIS Open API로 받아 두 지표(0~100점)를 계산하고 docs/heon.json 을 만든다.
 75점 이상이면 신호로 본다. 종가가 확정된 날까지만 쓰고, 이미 그날 값이 있으면 아무것도 하지 않는다.
