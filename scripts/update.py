@@ -55,8 +55,12 @@ class KIS:
     def __init__(self, key, secret):
         self.key, self.secret = key, secret
         self.s = requests.Session()
-        r = self.s.post(f"{BASE}/oauth2/tokenP", json={
-            "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=(5, 15))
+        for _ in range(3):  # 토큰은 1분에 한 번만 발급된다. heon.py와 겹치면 기다렸다 다시 받는다
+            r = self.s.post(f"{BASE}/oauth2/tokenP", json={
+                "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=(5, 15))
+            if "EGW00133" not in r.text:
+                break
+            time.sleep(65)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         self.token = r.json()["access_token"]
