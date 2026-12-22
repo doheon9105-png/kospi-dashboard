@@ -1,0 +1,42 @@
+name: heon'sup · heon'sdown 신호 갱신
+
+# 종가가 확정된 뒤 계산해 다음 날 아침 7시(한국시간) 전에 올린다.
+# GitHub 예약 실행은 몇 시간씩 늦어질 수 있어 밤사이 여러 번 걸어 둔다. 이미 계산했으면 바로 끝난다.
+on:
+  schedule:
+    - cron: "20 9,12,15,18,20,21 * * 1-5"   # 18:20, 21:20, 00:20, 03:20, 05:20, 06:20 (한국시간)
+  workflow_dispatch: {}
+  push:
+    paths: ["scripts/heon.py", ".github/workflows/heon.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: heon-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  heon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - name: 신호 계산
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+        run: python -u scripts/heon.py
+      - name: 변경분 커밋
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/heon.json
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "heon 신호 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 5; done
+          exit 1
