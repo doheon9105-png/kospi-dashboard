@@ -113,6 +113,21 @@ html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px
 .embedlink{display:none}html.embed .embedlink{display:block;padding:18px 0 28px;font-size:16px;font-weight:700}
 #wx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #wxBadge{font-weight:600;color:var(--ink)}
+.hlists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+.hlists h3{font-size:18px;margin:0;font-weight:800}.hlists p{margin:0 0 8px;font-size:14px;color:var(--mut)}
+#heon table button{min-height:40px;border:0;padding:0 4px;border-radius:4px;text-align:left;font-weight:600;color:inherit;font-size:15px}
+#heon tr.sel td{background:var(--card)}
+#heon .new{font-size:12px;font-weight:600;color:var(--teal);margin-left:2px}
+#heon .more{margin-top:10px}
+.hfind{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:26px 0 10px}
+.hfind input{font:inherit;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:22px;background:var(--card);color:var(--ink);width:min(100%,260px)}
+.hfind input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.hnow{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline;margin:0 0 6px}
+.hnow h3{font-size:20px;margin:0;font-weight:800}.hnow b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+#hchart{width:100%;height:380px;display:block}
+.hparts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;margin-top:14px}
+.hparts div>span{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid var(--line);padding:5px 0;font-variant-numeric:tabular-nums}
+.hparts b{font-size:15px}
 .tabbar{background:color-mix(in srgb,var(--bg) 90%,transparent)}
 </style>
 </head>
@@ -154,6 +169,28 @@ html.embed header{padding-top:14px}html.embed h1{font-size:clamp(24px,3.4vw,36px
         <div class="bars" id="sectors"></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="heon">
+  <h2>heon'sup · heon'sdown 신호</h2>
+  <p class="sub" id="hSub">신호를 불러오는 중입니다.</p>
+  <div id="hBody" hidden>
+    <div class="hlists">
+      <div><h3 class="up">heon'sup 상승 신호 <span id="hUpN"></span></h3><p>조용히 버티며 거래가 고른 종목</p>
+        <table><thead><tr><th>종목</th><th class="n">종가</th><th class="n">점수</th></tr></thead><tbody id="hUp"></tbody></table><button class="more" id="hUpMore" hidden></button></div>
+      <div><h3 class="dn">heon'sdown 하락 신호 <span id="hDnN"></span></h3><p>크게 출렁이며 급등이나 거래 폭발이 있었던 종목</p>
+        <table><thead><tr><th>종목</th><th class="n">종가</th><th class="n">점수</th></tr></thead><tbody id="hDn"></tbody></table><button class="more" id="hDnMore" hidden></button></div>
+    </div>
+    <div class="hfind"><label for="hFind">종목별로 보기</label><input id="hFind" list="hNames" placeholder="종목명 또는 코드" autocomplete="off"><datalist id="hNames"></datalist><span id="hMiss" class="sub" style="margin:0" aria-live="polite"></span></div>
+    <div class="hnow"><h3 id="hName"></h3><span>heon'sup <b class="up" id="hU"></b></span><span>heon'sdown <b class="dn" id="hD"></b></span><span id="hState"></span></div>
+    <svg id="hchart" role="img" aria-label="주가와 heon'sup, heon'sdown 추이"></svg>
+    <div class="hparts" id="hParts"></div>
+    <div class="note" style="margin-top:18px"><ul>
+      <li>두 지표 모두 0~100점이고 75점 이상이면 신호입니다. 주가와 거래대금만 쓰며 호재·악재는 반영하지 않습니다.</li>
+      <li>2025~2026년 자료로 확인하니 다음 20거래일에 시장 중간보다 더 오른 비율은 heon'sup 신호 57%, heon'sdown 신호 41%였습니다. 10% 넘게 떨어진 비율은 각각 5%, 38%였습니다.</li>
+      <li>오를 종목을 맞히기보다 위험한 종목을 피하는 데 알맞습니다. 시장 전체의 방향은 알려 주지 않으며, 투자 권유가 아닙니다.</li>
+    </ul></div>
   </div>
 </section>
 
@@ -452,6 +489,65 @@ async function refresh(){
   if (!mcp) { $('liveNote').textContent = '평일 장 마감 뒤(16시 10분 무렵) 자동으로 새 데이터를 받아 이 페이지를 다시 만듭니다.'; return; }
   $('refresh').hidden = false; $('refresh').addEventListener('click', refresh);
   $('liveNote').textContent = '"지금 시세로 다시 받기"는 보는 분의 PlayMCP 커넥터로 KIS 시세를 새로 받아 화면 전체를 다시 그립니다. 테마 종목까지 받는 데 1분 남짓 걸립니다.';
+})();
+/* heon'sup · heon'sdown: scripts/heon.py가 만든 heon.json을 그린다 */
+(async () => {
+  let H;
+  try { const r = await fetch('heon.json', {cache: 'no-cache'}); if (!r.ok) throw 0; H = await r.json(); }
+  catch (e) { $('hSub').textContent = '신호 데이터를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.'; return; }
+  const L = H.line, n = H.dates.length, end = a => a[a.length-1], FIRST = 8;
+  const day = d => `${+d.slice(4,6)}월 ${+d.slice(6)}일`;
+  const ups = H.stocks.filter(s => end(s.up) >= L).sort((a,b) => end(b.up) - end(a.up) || b.tv - a.tv);
+  const dns = H.stocks.filter(s => end(s.dn) >= L).sort((a,b) => end(b.dn) - end(a.dn) || b.tv - a.tv);
+  let sel = ups[0] || H.stocks[0]; const open = {up: false, dn: false};
+  $('hSub').textContent = `${H.date.slice(0,4)}년 ${day(H.date)} 종가로 코스피 ${H.stocks.length}종목을 계산했습니다. 거래일마다 다음 날 아침 7시 전에 새로 계산합니다. 종목을 누르면 아래 차트가 바뀝니다.`;
+  const list = (k, arr, body, num, more) => {
+    $(num).textContent = `${arr.length}종목`;
+    $(body).innerHTML = (open[k] ? arr : arr.slice(0, FIRST)).map(s => { const p = s[k][n-2];
+      return `<tr class="${s === sel ? 'sel' : ''}"><td><button data-c="${esc(s.code)}">${esc(s.name)}</button>${p != null && p < L ? '<span class="new">새 신호</span>' : ''}</td><td class="n">${fmt(end(s.c))}</td><td class="n"><b>${fmt(Math.floor(end(s[k])))}</b></td></tr>`; }).join('') || '<tr><td colspan="3">오늘은 신호가 없습니다.</td></tr>';
+    $(more).hidden = arr.length <= FIRST; $(more).textContent = open[k] ? '줄이기' : `나머지 ${arr.length - FIRST}종목 보기`;
+  };
+  const UP = [['60일 변동성이 낮음',30],['오르는 날에만 거래가 몰리지 않음',20],['거래대금이 고름',20],['60일 고점에서 가까움',10],['고점 부근의 조용한 거래 또는 볼린저밴드 하단 이탈',20]];
+  const DN = [['60일 변동성이 높음',35],['오르는 날에만 거래가 몰림',15],['60일 저점보다 40% 넘게 오름',20],['최근 5일 급하게 오름',10],['5일 안에 거래가 터진 급등락 또는 긴 윗꼬리',20]];
+  const one = v => Number.isInteger(v) ? fmt(v) : fmt(v, 1);
+  function draw(){
+    const svg = $('hchart'), W = svg.clientWidth || 600, HH = 380, l = 58, r = 12, x = i => l + i/(n-1)*(W-l-r);
+    const c = sel.c, v = c.filter(z => z != null), lo = Math.min(...v), hi = Math.max(...v), sp = (hi-lo) || hi*.02 || 1;
+    const y = z => 22 + (hi-z)/sp*168, q = z => 238 + (100-z)/100*108;
+    const path = (a, f) => { let pen = false; return a.map((z,i) => { if (z == null) { pen = false; return ''; } const t = (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + f(z).toFixed(1); pen = true; return t; }).join(''); };
+    const tx = (X, Y, t, o='') => `<text x="${X}" y="${Y}" font-size="12" fill="var(--mut)" ${o}>${t}</text>`;
+    let o = '';
+    [hi, (hi+lo)/2, lo].forEach(z => o += `<line x1="${l}" x2="${W-r}" y1="${y(z)}" y2="${y(z)}" stroke="var(--line)"/>` + tx(l-6, y(z)+4, fmt(z), 'text-anchor="end"'));
+    [0, 50, 100].forEach(z => o += `<line x1="${l}" x2="${W-r}" y1="${q(z)}" y2="${q(z)}" stroke="var(--line)"/>` + tx(l-6, q(z)+4, z, 'text-anchor="end"'));
+    o += `<line x1="${l}" x2="${W-r}" y1="${q(L)}" y2="${q(L)}" stroke="var(--ink)" stroke-dasharray="4 4"/>` + tx(l-6, q(L)+4, L, 'text-anchor="end" style="font-weight:600;fill:var(--ink)"');
+    let last = ''; H.dates.forEach((d,i) => { const m = d.slice(0,6); if (last && m !== last && x(i) < W-40) o += tx(x(i), HH-8, `${+d.slice(4,6)}월`, 'text-anchor="middle"'); last = m; });
+    o += `<path d="${path(c, y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+    o += `<path d="${path(sel.up, q)}" fill="none" stroke="var(--up)" stroke-width="2"/><path d="${path(sel.dn, q)}" fill="none" stroke="var(--dn)" stroke-width="2"/>`;
+    const start = a => a.map((z,i) => i && z >= L && a[i-1] != null && a[i-1] < L ? i : -1).filter(i => i > 0);
+    start(sel.up).forEach(i => { const X = x(i), Y = Math.min(y(c[i]) + 8, 196); o += `<path d="M${X} ${Y}l6 10h-12z" fill="var(--up)"><title>${day(H.dates[i])} 상승 신호 시작</title></path>`; });
+    start(sel.dn).forEach(i => { const X = x(i), Y = Math.max(y(c[i]) - 8, 12); o += `<path d="M${X} ${Y}l6 -10h-12z" fill="var(--dn)"><title>${day(H.dates[i])} 하락 신호 시작</title></path>`; });
+    o += tx(l, 228, '▲ 상승 · ▼ 하락 신호 시작, 점선은 75점');
+    svg.setAttribute('viewBox', `0 0 ${W} ${HH}`); svg.innerHTML = o;
+  }
+  function show(){
+    list('up', ups, 'hUp', 'hUpN', 'hUpMore'); list('dn', dns, 'hDn', 'hDnN', 'hDnMore');
+    const u = end(sel.up), d = end(sel.dn);
+    $('hName').textContent = sel.name; $('hU').textContent = fmt(Math.floor(u)); $('hD').textContent = fmt(Math.floor(d));
+    $('hState').textContent = u >= L ? '상승 신호' : d >= L ? '하락 신호' : '신호 없음';
+    const part = (t, names, got) => `<div><b>${t}</b>${names.map(([a, m], i) => `<span><span>${a}</span><span>${one(got[i])} / ${m}</span></span>`).join('')}</div>`;
+    $('hParts').innerHTML = part("heon'sup 점수 구성", UP, sel.pu) + part("heon'sdown 점수 구성", DN, sel.pd);
+    draw();
+  }
+  const pick = s => { sel = s; $('hMiss').textContent = ''; show(); };
+  $('heon').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) pick(H.stocks.find(s => s.code === b.dataset.c)); });
+  $('hUpMore').addEventListener('click', () => { open.up = !open.up; show(); });
+  $('hDnMore').addEventListener('click', () => { open.dn = !open.dn; show(); });
+  $('hNames').innerHTML = H.stocks.map(s => `<option value="${esc(s.name)}">${esc(s.code)}</option>`).join('');
+  $('hFind').addEventListener('change', e => { const t = e.target.value.trim().toLowerCase(); if (!t) return;
+    const s = H.stocks.find(s => s.code === t || s.name.toLowerCase() === t) || H.stocks.find(s => s.name.toLowerCase().includes(t));
+    if (s) pick(s); else $('hMiss').textContent = '계산 대상에 없는 종목입니다. 거래가 적거나 상장한 지 얼마 안 된 종목은 빠집니다.'; });
+  $('hBody').hidden = false; show();
+  const hro = new ResizeObserver(draw); hro.observe($('hchart'));
 })();
 /* 3개월 자금 흐름 탭 */
 const F = __FLOW__;
