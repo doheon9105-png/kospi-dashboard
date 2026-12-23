@@ -1,9 +1,10 @@
 """heon's up / heon's down 신호 계산.
 
 코스피 보통주 전 종목의 일봉을 KIS Open API로 받아 두 지표(0~100점)를 계산하고 docs/heon.json 을 만든다.
-75점 이상이면 신호로 본다. 종가가 확정된 날까지만 쓰고, 이미 그날 값이 있으면 아무것도 하지 않는다.
+75점 이상이면 신호로 본다. KIS가 밤사이 마감 전 값을 줄 때가 있어, 이미 그날 값이 있어도 거래대금 상위
+종목의 종가·거래대금을 다시 받아 대조하고 하나라도 다르면 새로 계산한다.
 
-    python scripts/heon.py            # 새 종가가 있을 때만 계산
+    python scripts/heon.py            # 새 종가가 있거나 저장된 값이 KIS와 다를 때만 계산
     python scripts/heon.py --force    # 무조건 다시 계산
 """
 import datetime as dt
@@ -29,6 +30,7 @@ SHOW = 120           # 화면에 보여 줄 거래일 수
 MIN_PRICE = 1000     # 원
 MIN_TV = 3e8         # 20일 평균 거래대금(원)
 MIN_DAYS = 125       # 상장 뒤 거래일 수
+PROBE = 20           # 저장된 값이 맞는지 대조할 종목 수
 CLOSE_HOUR = 18      # 시간외 거래까지 끝나 거래대금이 확정되는 시각
 
 
@@ -183,6 +185,7 @@ def build(stocks, now):
         if rows[-1][0] != latest or len(rows) < MIN_DAYS or not eligible(rows):
             continue
         tv = mean([r[6] for r in rows[-20:] if r[5] > 0])
+        last = [round(rows[-1][4]), round(rows[-1][6])]
         rows = splice(rows)
         first = max(60, len(rows) - SHOW)
         s = score(rows, first)
@@ -190,7 +193,7 @@ def build(stocks, now):
         line = [at.get(d) for d in dates]
         out.append({"code": code, "name": name, "tv": round(tv / 1e8, 1),
                     "c": [x and x[0] for x in line], "up": [x and int(x[1]) for x in line],
-                    "dn": [x and x[2] for x in line], "pu": s[-1][0], "pd": s[-1][1]})
+                    "dn": [x and x[2] for x in line], "pu": s[-1][0], "pd": s[-1][1], "last": last})
     out.sort(key=lambda x: -x["tv"])
     return {"date": latest, "made": now.strftime("%Y-%m-%d %H:%M"), "line": LINE, "dates": dates, "stocks": out}
 
@@ -201,15 +204,30 @@ def write(data):
     OUT.write_text(f'{head[:-1]}, "stocks": [\n{body}\n]}}\n', encoding="utf8")
 
 
+def stale(kis, data, latest, end):
+    """저장된 결과를 새로 계산해야 하는 이유. 그대로 써도 되면 None."""
+    if data["date"] < latest:
+        return f"새 종가 {latest}"
+    for s in data["stocks"][:PROBE]:
+        row = kis.daily(s["code"], end)[-1]
+        now = [round(row[4]), round(row[6])]
+        if row[0] != data["date"] or s.get("last") != now:
+            return f"{s['name']} 값이 다름: 저장 {s.get('last')}, KIS {now}"
+    return None
+
+
 def main():
     now = dt.datetime.now(KST)
     # 오늘 거래가 아직 확정되지 않았으면 어제까지만 받는다
     end = (now if now.hour >= CLOSE_HOUR else now - dt.timedelta(days=1)).strftime("%Y%m%d")
     kis = KIS()
     latest = kis.daily("005930", end)[-1][0]
-    if "--force" not in sys.argv and OUT.exists() and json.loads(OUT.read_text(encoding="utf8"))["date"] >= latest:
-        print("이미 최신:", latest)
-        return
+    if "--force" not in sys.argv and OUT.exists():
+        why = stale(kis, json.loads(OUT.read_text(encoding="utf8")), latest, end)
+        if not why:
+            print("이미 최신:", latest)
+            return
+        print("다시 계산:", why, flush=True)
     todo, stocks, failed = names(), {}, []
 
     def one(item):
