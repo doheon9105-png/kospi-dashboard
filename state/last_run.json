@@ -1,11 +1,11 @@
 {
- "time": "2026-12-24 23:47",
+ "time": "2026-12-25 23:42",
  "seconds": 5,
  "has_key": true,
  "steps": {
-  "토큰": "실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f118fc526f0>, 'Connection to openapi.koreainvestment.com timed out. (connect time"
+  "토큰": "실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f292c3526f0>, 'Connection to openapi.koreainvestment.com timed out. (connect time"
  },
  "warnings": [
-  "토큰 발급 실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f118fc526f0>, 'Connection to openapi.koreainvestment.com timed out. (connect timeout=5)'))"
+  "토큰 발급 실패: HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Max retries exceeded with url: /oauth2/tokenP (Caused by ConnectTimeoutError(<HTTPSConnection(host='openapi.koreainvestment.com', port=9443) at 0x7f292c3526f0>, 'Connection to openapi.koreainvestment.com timed out. (connect timeout=5)'))"
  ]
 }
