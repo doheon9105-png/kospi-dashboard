@@ -55,9 +55,17 @@ class KIS:
     def __init__(self, key, secret):
         self.key, self.secret = key, secret
         self.s = requests.Session()
-        for _ in range(3):  # 토큰은 1분에 한 번만 발급된다. heon.py와 겹치면 기다렸다 다시 받는다
-            r = self.s.post(f"{BASE}/oauth2/tokenP", json={
-                "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=(5, 15))
+        r = None
+        for i in range(6):  # 토큰은 1분에 한 번만 발급된다. heon.py와 겹치거나 접속이 안 되면 기다렸다 다시 받는다
+            try:
+                r = self.s.post(f"{BASE}/oauth2/tokenP", json={
+                    "grant_type": "client_credentials", "appkey": key, "appsecret": secret}, timeout=(20, 30))
+            except requests.RequestException as e:
+                print("토큰 접속 실패, 다시 시도", i + 1, e.__class__.__name__, flush=True)
+                if i == 5:
+                    raise
+                time.sleep(30 + 30 * i)
+                continue
             if "EGW00133" not in r.text:
                 break
             time.sleep(65)

@@ -3,6 +3,7 @@ name: 대시보드 매일 갱신
 on:
   schedule:
     - cron: "10 7 * * 1-5"   # 평일 16:10 (한국시간)
+    - cron: "40 9 * * 1-5"   # 평일 18:40 (한국시간), 앞선 실행이 실패했을 때 대비
   workflow_dispatch: {}
   push:
     branches: [main]
