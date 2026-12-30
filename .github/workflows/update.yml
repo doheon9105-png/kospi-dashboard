@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: update-dashboard
-  cancel-in-progress: true
+  cancel-in-progress: false   # 외부 정시 실행과 늦게 온 예약 실행이 겹쳐도 앞의 실행을 끊지 않음
 
 jobs:
   update:
